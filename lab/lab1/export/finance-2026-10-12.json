@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "exportedAt": "2026-10-12T08:29:13.605Z",
+  "transactions": [
+    {
+      "id": "9abc61c4-2640-4f54-b80e-7b3f3d494730",
+      "type": "expense",
+      "amountMinor": 5000000,
+      "category": "развлечения",
+      "date": "2026-10-10",
+      "description": "шопинг в Китае",
+      "createdAt": 1791793189613
+    },
+    {
+      "id": "7950f9c1-e8f9-48f5-813b-02cbd6f58a96",
+      "type": "income",
+      "amountMinor": 10000000,
+      "category": "зарплата",
+      "date": "2026-10-12",
+      "description": "",
+      "createdAt": 1791793118382
+    }
+  ]
+}
