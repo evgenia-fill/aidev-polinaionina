@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16
+    container_name: tropa-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tropa}
+      POSTGRES_USER: ${POSTGRES_USER:-tropa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в переменных окружения}
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    volumes:
+      - tropa_pgdata:/var/lib/postgresql/data
+
+volumes:
+  tropa_pgdata:

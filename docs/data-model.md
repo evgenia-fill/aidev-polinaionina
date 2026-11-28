@@ -67,7 +67,7 @@ erDiagram
     int id PK
     int excursion_id FK
     string url
-    string alt
+    string alt "может быть пустым"
     int position
   }
   REVIEW {
@@ -260,8 +260,10 @@ CREATE TABLE admin_audit (
 );
 
 CREATE INDEX excursion_status_idx        ON excursion (status);
+CREATE INDEX excursion_status_price_idx  ON excursion (status, price_rub);       -- сортировка поиска, ФТ-8
 CREATE INDEX excursion_place_place_idx   ON excursion_place (place_id);
-CREATE INDEX excursion_date_starts_idx   ON excursion_date (starts_at);
+CREATE INDEX excursion_date_starts_idx   ON excursion_date (starts_at);          -- будущие даты, ФТ-2, ФТ-4
+CREATE INDEX excursion_date_exc_starts_idx ON excursion_date (excursion_id, starts_at); -- ближайшая дата
 CREATE INDEX review_excursion_idx        ON review (excursion_id);
 CREATE INDEX guest_event_created_idx     ON guest_event (created_at);
 CREATE INDEX admin_audit_created_idx     ON admin_audit (created_at);
@@ -278,13 +280,53 @@ CREATE INDEX admin_audit_created_idx     ON admin_audit (created_at);
 - Публикация требует минимум одного фото и полного описания — проверяется в домене при `publish` (ФТ-25); БД гарантирует остальные поля.
 - `admin_audit` и `guest_event` — только `INSERT`: у приложения нет прав `UPDATE`/`DELETE` на эти таблицы.
 - Часовой пояс хранится один раз — в `city.timezone`. Изменение пояса города меняет отображение всех его дат; это осознанное решение: пояс — свойство города (ФТ-24), а не отдельной экскурсии.
+- **Все места одной экскурсии принадлежат одному городу.** Иначе нельзя определить часовой пояс проведения для фильтра по дате (ФТ-3, ФТ-26). В БД это не выражается простым ограничением, поэтому инвариант проверяется в домене при сохранении и публикации экскурсии (блок Б-5); в ДЗ 7 проверка не реализуется. Нарушение — `400` с общим текстом «Проверьте параметры».
 
 ### 3.2. Вычисляемые значения
 
-- **Рейтинг**: медиана `review.score`, округление до одного знака; при отсутствии оценок — «Нет оценок» (БП-4).
+- **Рейтинг**: медиана `review.score`, округление до одного знака; при отсутствии оценок — `null` в API, «Нет оценок» на фронте (БП-4). Медиана целых оценок 1–5 даёт только значения с шагом 0,5.
 - **Ближайшая дата**: `MIN(starts_at) WHERE starts_at > now()`.
 - **Фильтр по календарной дате**: `(starts_at AT TIME ZONE city.timezone)::date = :date` (ФТ-3).
 - **Будущая дата**: `starts_at > now()` — абсолютный момент, пояс нужен только для отображения и календарного фильтра (БП-2).
+
+### 3.3. Что читает фича «Поиск и фильтры» (Б-1)
+
+Фича не меняет модель и не пишет данные: «Фильтр» и «Список экскурсий» не хранятся (§2). Миграция ДЗ 7 создаёт таблицы чтения, которые в продукте ведёт администратор (Б-5); новых сущностей фича не добавляет.
+
+| Что нужно запросу | Откуда | Условие |
+|---|---|---|
+| иерархия «страна → город → место» | `COUNTRY` → `CITY` → `PLACE` | `city.country_id`, `place.city_id` |
+| выбранное место | `EXCURSION_PLACE` | структурная связь `place_id = :place_id` (ФТ-2) |
+| опубликованность | `EXCURSION.status` | `status = 'published'` (ФТ-2, БП-2) |
+| будущая дата | `EXCURSION_DATE.starts_at` | `starts_at > :now` (ФТ-2, ФТ-4) |
+| календарная дата | `EXCURSION_DATE.starts_at` + `CITY.timezone` | `(starts_at AT TIME ZONE city.timezone)::date = :date` (ФТ-3) |
+| агентство | `EXCURSION.agency_id`, `AGENCY.name` | `agency_id = :agency_id` (ФТ-5) |
+| цена | `EXCURSION.price_rub` | `price_rub BETWEEN :price_from AND :price_to` (ФТ-5, ФТ-6) |
+| длительность и питание | `EXCURSION.duration_hours`, `has_meal` | поля карточки списка (ФТ-7) |
+| рейтинг | `REVIEW.score` | агрегат по `excursion_id` (ФТ-7, БП-4) |
+| ближайшая дата | `EXCURSION_DATE.starts_at` | `MIN(...) WHERE starts_at > :now` (ФТ-7, ФТ-8) |
+| фото карточки списка | `PHOTO` | минимальный `position` (ФТ-7) |
+
+Агрегаты для страницы:
+
+```sql
+-- медиана оценок; NULL, если оценок нет
+percentile_cont(0.5) WITHIN GROUP (ORDER BY r.score)::numeric(3,1) AS rating_value,
+count(r.id) AS reviews_count
+
+-- ближайшая будущая дата
+MIN(d.starts_at) FILTER (WHERE d.starts_at > :now) AS nearest_starts_at
+```
+
+Правила запроса:
+
+- Порядок сортировки (ФТ-8):
+  - `price`: `ORDER BY price_rub ASC, title ASC, id ASC`;
+  - `nearest_date`: `ORDER BY nearest_starts_at ASC, title ASC, id ASC`;
+  - `rating`: `ORDER BY rating_value DESC NULLS LAST, title ASC, id ASC`.
+- Пагинация: `LIMIT 20 OFFSET (:page - 1) * 20`; `total` считается по тому же набору фильтров без `LIMIT` (ФТ-9).
+- Индексы под фичу: `excursion (status, price_rub)` — фильтр и сортировка по цене; `excursion_date (starts_at)` — будущие даты; `excursion_date (excursion_id, starts_at)` — ближайшая дата; `excursion_place (place_id)` — место.
+- Выражение с `AT TIME ZONE` не использует индекс по `starts_at`. Для MVP (десятки экскурсий) это допустимо; при росте каталога — см. [`adr/004-poisk-po-date-v-poyase-goroda.md`](adr/004-poisk-po-date-v-poyase-goroda.md).
 
 ## 4. Что меняется при росте
 

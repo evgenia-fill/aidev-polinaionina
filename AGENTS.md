@@ -16,7 +16,7 @@
 6. `docs/api.md`, `docs/data-model.md` — контракты. Менять только через архитектора и с согласия владельца.
 7. `docs/tasks.md` — что и в каком порядке делать; `docs/agents.md` — роли и приёмка.
 
-## Устройство (план, кода ещё нет)
+## Устройство
 
 - `frontend/` — SPA React + TypeScript (страницы, фичи, общие компоненты).
 - `backend/` — FastAPI: `app/api`, `app/domain`, `app/db`, миграции Alembic, `tests/`.
@@ -25,10 +25,54 @@
 
 ## Команды
 
-Пока кода нет. После T-00 (`docs/tasks.md`):
-- тесты бэкенда — `pytest`;
-- тесты фронта — `npm test`, сквозные — `npx playwright test`;
-- локальный запуск — `docker compose up`.
+Бэкенд — каталог `backend/`, Python 3.13.
+
+Установка зависимостей (Windows, cmd):
+```
+cd backend
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+```
+
+Тесты и качество кода (БД должна быть запущена, тестовый DSN — в `TEST_DATABASE_URL`):
+```
+cd backend
+set "TEST_DATABASE_URL=postgresql+psycopg://tropa:<локальный пароль>@localhost:5433/tropa_test"
+.venv\Scripts\pytest -q
+.venv\Scripts\ruff check .
+.venv\Scripts\mypy app
+```
+
+Важно для cmd: `set` и команду нельзя писать в одной строке без `&&`.
+Форма `set "X=..." pytest` молча ничего не запускает — нужна либо отдельная
+строка, либо `set "X=..." && .venv\Scripts\pytest -q`.
+
+Локальная БД (PostgreSQL 16, порт хоста 5433 — 5432 может быть занят локальной
+PostgreSQL). Пароль задаётся переменной окружения, в репозитории его нет.
+Команда выполняется из корня репозитория:
+```
+set POSTGRES_PASSWORD=<локальный пароль>
+docker compose up -d db
+```
+
+Переменные окружения — по образцу `.env.example`: `DATABASE_URL` для API и Alembic,
+`TEST_DATABASE_URL` для тестов (по умолчанию `.../tropa_test`, база создаётся тестами).
+
+Миграции:
+```
+cd backend
+set "DATABASE_URL=postgresql+psycopg://tropa:<локальный пароль>@localhost:5433/tropa"
+.venv\Scripts\alembic upgrade head
+```
+
+Запуск API (Swagger — http://127.0.0.1:8000/docs):
+```
+cd backend
+set "DATABASE_URL=postgresql+psycopg://tropa:<локальный пароль>@localhost:5433/tropa"
+.venv\Scripts\uvicorn app.main:app --reload
+```
+
+Фронтенд в ДЗ 7 не создаётся; после его появления — `npm test`, `npx playwright test`.
 
 ## Дизайн и Figma
 
@@ -44,7 +88,7 @@
 - Создавать экраны по одному. После создания каждого экрана проверять его снимком: нет ли наложений, обрезанного текста, неверных отступов и отсутствующих элементов.
 - Использовать Auto Layout, переиспользуемые компоненты и понятные имена слоёв. Не создавать макеты одной плоской картинкой: все элементы должны оставаться редактируемыми.
 - Создать не менее трёх экранов или состояний, перечисленных в `docs/design.md`.
-- Цифры и тексты сверять с `docs/design.md`, разделы 2.4–2.5, и `docs/spec.md`. `docs/testing.md` устарел и для сверки не использовать.
+- Цифры и тексты сверять с `docs/design.md`, разделы 2.4–2.5, и `docs/spec.md`. `docs/testing.md` — проверки фичи ДЗ 7; расхождения по рейтингу зафиксированы в его §0.
 - После создания сохранить ссылки на Figma-фреймы и сверить каждый экран с требованиями.
 - Если инструмент сообщает об ошибке или MCP-сервер недоступен, остановиться и сообщить об этом. Не заменять работу в Figma выдуманным результатом.
 - В конце сообщить о сбоях и отступлениях: ошибки инструментов, неудачные попытки, расхождения с требованиями и то, что не удалось проверить.
