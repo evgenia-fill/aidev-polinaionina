@@ -21,6 +21,12 @@ def validate_compare_ids(raw_ids: str) -> list[int]:
     for part in parts:
         if not part.isdigit():
             raise DomainValidationError([FieldError("ids", GENERIC_MESSAGE)])
-        parsed.append(int(part))
+        value = int(part)
+        if value <= 0:
+            raise DomainValidationError([FieldError("ids", GENERIC_MESSAGE)])
+        parsed.append(value)
+
+    if len(set(parsed)) != len(parsed):
+        raise DomainValidationError([FieldError("ids", GENERIC_MESSAGE)])
 
     return parsed

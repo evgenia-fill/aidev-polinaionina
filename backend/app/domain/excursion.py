@@ -49,14 +49,19 @@ class ExcursionCard:
     timezone: str
 
 
+def is_published(status: str) -> bool:
+    """Проверить, что экскурсия опубликована."""
+    return status == "published"
+
+
 def is_excursion_available(status: str, dates: list[datetime], now: datetime) -> bool:
-    """Проверить, что экскурсию может видеть гость.
+    """Проверить видимость экскурсии в поиске.
 
     Правила:
     - статус published;
     - есть хотя бы одна будущая дата (БП-2, ФТ-2, ФТ-4).
     """
-    if status != "published":
+    if not is_published(status):
         return False
     return any(starts_at > now for starts_at in dates)
 

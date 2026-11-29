@@ -65,3 +65,21 @@ def test_compare_too_many_ids(client: TestClient, dataset_a: dict[str, int]) -> 
 def test_compare_invalid_ids(client: TestClient) -> None:
     response = client.get("/api/v1/excursions/compare?ids=abc,1")
     assert response.status_code == 400
+
+
+def test_compare_invalid_ids_error_format(client: TestClient) -> None:
+    response = client.get("/api/v1/excursions/compare?ids=abc,1")
+    assert response.status_code == 400
+    error = response.json()["error"]
+    assert error["code"] == "validation_failed"
+    assert any(field["field"] == "ids" for field in error["fields"])
+
+
+def test_compare_zero_id(client: TestClient) -> None:
+    response = client.get("/api/v1/excursions/compare?ids=0,1")
+    assert response.status_code == 400
+
+
+def test_compare_duplicate_ids(client: TestClient) -> None:
+    response = client.get("/api/v1/excursions/compare?ids=1,1,2")
+    assert response.status_code == 400

@@ -6,8 +6,10 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.search import NearestDateOut, RatingOut
 from app.core.clock import get_now
 from app.db.repositories import excursion as repository
 from app.db.session import get_session
@@ -15,12 +17,77 @@ from app.domain.excursion import (
     ExcursionCard,
     ExcursionUnavailableError,
     build_contacts,
-    is_excursion_available,
+    is_published,
 )
 from app.domain.rating import median_score
 from app.domain.search import format_starts_at
 
 router = APIRouter()
+
+
+class ContactOut(BaseModel):
+    """Контакты агентства: только заполненные поля."""
+
+    phone: str | None = None
+    email: str | None = None
+    website: str | None = None
+
+
+class AgencyCardOut(BaseModel):
+    """Агентство в карточке экскурсии."""
+
+    id: int
+    name: str
+    contacts: ContactOut
+
+
+class PlaceOut(BaseModel):
+    """Место в карточке экскурсии."""
+
+    id: int
+    name: str
+    position: int
+
+
+class PhotoOut(BaseModel):
+    """Фото в карточке экскурсии."""
+
+    id: int
+    url: str
+    alt: str | None = None
+
+
+class ReviewItemOut(BaseModel):
+    """Один демонстрационный отзыв."""
+
+    score: int
+    text: str | None = None
+    created_at: str
+
+
+class ReviewsOut(BaseModel):
+    """Блок отзывов с пометкой demo."""
+
+    demo: bool
+    items: list[ReviewItemOut]
+
+
+class ExcursionCardOut(BaseModel):
+    """Ответ `GET /excursions/{id}` по `api.md` §3."""
+
+    id: int
+    title: str
+    status: str
+    agency: AgencyCardOut
+    description: str
+    price_rub: int
+    duration_hours: int
+    has_meal: bool
+    places: list[PlaceOut]
+    dates: list[NearestDateOut]
+    photos: list[PhotoOut]
+    rating: RatingOut
+    reviews: ReviewsOut
 
 SessionDep = Annotated[Session, Depends(get_session)]
 NowDep = Annotated[datetime, Depends(get_now)]
@@ -73,11 +140,11 @@ def _build_card_response(card: ExcursionCard, now: datetime) -> dict[str, object
     }
 
 
-@router.get("/excursions/{excursion_id}")
+@router.get("/excursions/{excursion_id}", response_model=ExcursionCardOut)
 def get_excursion(excursion_id: int, session: SessionDep, now: NowDep) -> dict[str, object]:
     """Карточка экскурсии."""
     card = repository.get_excursion_card(session, excursion_id)
-    if card is None or not is_excursion_available(card.status, card.dates, now):
+    if card is None or not is_published(card.status):
         raise ExcursionUnavailableError()
 
     return _build_card_response(card, now)

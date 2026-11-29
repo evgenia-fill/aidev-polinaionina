@@ -6,17 +6,47 @@ from datetime import datetime
 from typing import Annotated, cast
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.api.search import NearestDateOut, RatingOut
 from app.core.clock import get_now
 from app.db.repositories import compare as repository
 from app.db.session import get_session
 from app.domain.compare import validate_compare_ids
-from app.domain.excursion import is_excursion_available
+from app.domain.excursion import is_published
 from app.domain.rating import median_score
 from app.domain.search import format_starts_at
 
 router = APIRouter()
+
+
+class CompareItemOut(BaseModel):
+    """Строка таблицы сравнения."""
+
+    id: int
+    title: str
+    price_rub: int
+    duration_hours: int
+    has_meal: bool
+    places: list[str]
+    rating: RatingOut
+    nearest_date: NearestDateOut
+
+
+class RemovedOut(BaseModel):
+    """Экскурсия, убранная из сравнения."""
+
+    id: int
+    reason: str
+    message: str
+
+
+class CompareOut(BaseModel):
+    """Ответ `GET /excursions/compare` по `api.md` §4."""
+
+    items: list[CompareItemOut]
+    removed: list[RemovedOut]
 
 SessionDep = Annotated[Session, Depends(get_session)]
 NowDep = Annotated[datetime, Depends(get_now)]
@@ -24,7 +54,7 @@ NowDep = Annotated[datetime, Depends(get_now)]
 _REMOVED_MESSAGE = "Экскурсия снята с публикации и убрана из сравнения"
 
 
-@router.get("/excursions/compare")
+@router.get("/excursions/compare", response_model=CompareOut)
 def get_compare(ids: str, session: SessionDep, now: NowDep) -> dict[str, object]:
     """Сравнение 2–4 экскурсий."""
     id_list = validate_compare_ids(ids)
@@ -34,7 +64,7 @@ def get_compare(ids: str, session: SessionDep, now: NowDep) -> dict[str, object]
     removed: list[dict[str, object]] = []
 
     for excursion_id, card in zip(id_list, cards, strict=False):
-        if card is None or not is_excursion_available(card.status, card.dates, now):
+        if card is None or not is_published(card.status):
             removed.append(
                 {
                     "id": excursion_id,

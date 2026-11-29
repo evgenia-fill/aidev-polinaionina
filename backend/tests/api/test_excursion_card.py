@@ -40,12 +40,13 @@ def test_card_places_order_tc12(card_a1: dict[str, object]) -> None:
     assert places[0]["position"] == 1
 
 
-def test_card_contacts_only_present_tc16(card_a1: dict[str, object]) -> None:
+def test_card_contacts_present_tc16(card_a1: dict[str, object]) -> None:
     contacts = card_a1["agency"]["contacts"]
-    assert "phone" in contacts
-    assert contacts["phone"] == "+7 (900) 000-11-22"
-    assert "email" not in contacts
-    assert "website" not in contacts
+    assert contacts == {
+        "phone": "+7 (900) 000-11-22",
+        "email": "info@ural-demo.ru",
+        "website": "https://ural-demo.ru",
+    }
 
 
 def test_card_rating_with_reviews_tc15(card_a1: dict[str, object]) -> None:

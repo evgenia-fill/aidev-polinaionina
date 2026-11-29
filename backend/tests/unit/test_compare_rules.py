@@ -29,3 +29,13 @@ def test_invalid_ids_rejected() -> None:
 def test_empty_ids_rejected() -> None:
     with pytest.raises(DomainValidationError):
         validate_compare_ids("")
+
+
+def test_zero_id_rejected() -> None:
+    with pytest.raises(DomainValidationError):
+        validate_compare_ids("0,1")
+
+
+def test_duplicate_ids_rejected() -> None:
+    with pytest.raises(DomainValidationError):
+        validate_compare_ids("1,1,2")
