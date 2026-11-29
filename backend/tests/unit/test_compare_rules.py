@@ -1,0 +1,21 @@
+"""Unit-тесты правил сравнения экскурсий."""
+
+from __future__ import annotations
+
+from app.domain.compare import validate_compare_ids
+
+
+def test_valid_ids_parsed() -> None:
+    assert validate_compare_ids("1,2,3") == [1, 2, 3]
+
+
+def test_too_few_ids_rejected() -> None:
+    assert validate_compare_ids("1") is None
+
+
+def test_too_many_ids_rejected() -> None:
+    assert validate_compare_ids("1,2,3,4,5") is None
+
+
+def test_invalid_ids_rejected() -> None:
+    assert validate_compare_ids("abc,1") is None
