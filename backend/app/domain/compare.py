@@ -2,27 +2,25 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
-
-
-@dataclass(frozen=True)
-class CompareRow:
-    """Строка данных для таблицы сравнения."""
-
-    excursion_id: int
-    title: str
-    price_rub: int
-    duration_hours: int
-    has_meal: bool
-    place_names: list[str]
-    rating_value: float | None
-    reviews_count: int
-    nearest_starts_at: datetime
-    timezone: str
-    status: str
+from app.core.errors import GENERIC_MESSAGE, DomainValidationError, FieldError
 
 
 def validate_compare_ids(raw_ids: str) -> list[int]:
-    """Разобрать и проверить список id для сравнения: 2–4 целых чисел (БП-5)."""
-    raise NotImplementedError
+    """Разобрать и проверить список id для сравнения: 2–4 целых чисел (БП-5).
+
+    Ошибки валидации — `400` с полем `ids` и текстом «Проверьте параметры».
+    """
+    if not raw_ids:
+        raise DomainValidationError([FieldError("ids", GENERIC_MESSAGE)])
+
+    parts = [part.strip() for part in raw_ids.split(",")]
+    if not 2 <= len(parts) <= 4:
+        raise DomainValidationError([FieldError("ids", GENERIC_MESSAGE)])
+
+    parsed: list[int] = []
+    for part in parts:
+        if not part.isdigit():
+            raise DomainValidationError([FieldError("ids", GENERIC_MESSAGE)])
+        parsed.append(int(part))
+
+    return parsed

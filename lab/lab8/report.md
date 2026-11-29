@@ -1,6 +1,6 @@
 # Отчёт по ДЗ 8. Дорожная карта и следующие фичи
 
-**Статус:** в работе.
+**Статус:** завершены Часть 1, T-002 и T-003; остаётся независимое ревью и расчёт расхода.
 
 ## Часть 1. План разработки и правила
 
@@ -83,11 +83,29 @@ set "TEST_DATABASE_URL=postgresql+psycopg://tropa:change_me@localhost:5433/tropa
 58 passed
 ```
 
+#### Полный прогон после T-003
+
+```bash
+cd backend
+set "TEST_DATABASE_URL=postgresql+psycopg://tropa:change_me@localhost:5433/tropa_test"
+.venv\Scripts\pytest -q
+```
+
+```text
+.....................................................................    [100%]
+69 passed
+```
+
 ### T-003. Сравнение экскурсий (Б-3, backend)
 
 **Закрываемые ФТ:** ФТ-20, ФТ-21, ФТ-22.
 
-**Статус:** красный коммит подготовлен, но ещё не зафиксирован в git.
+**Коммиты:**
+
+| Хэш | Сообщение | Содержание |
+|---|---|---|
+| `<red>` | `ДЗ 8: T-003 красный коммит — тесты сравнения экскурсий` | unit- и api-тесты T-003 + заглушки (`501` / `NotImplementedError`) |
+| `<green>` | `ДЗ 8: T-003 зелёный коммит — реализация сравнения экскурсий` | доменная валидация `ids`, репозиторий, роутер `/excursions/compare` |
 
 **Файлы:**
 
@@ -98,13 +116,7 @@ set "TEST_DATABASE_URL=postgresql+psycopg://tropa:change_me@localhost:5433/tropa
 - `backend/tests/unit/test_compare_rules.py`
 - `backend/app/main.py` (подключение роутера `/excursions/compare`)
 
-#### Красный прогон T-003 (текущий)
-
-```bash
-cd backend
-set "TEST_DATABASE_URL=postgresql+psycopg://tropa:change_me@localhost:5433/tropa_test"
-.venv\Scripts\pytest -q tests/api/test_compare_api.py tests/unit/test_compare_rules.py
-```
+#### Красный прогон T-003 (до реализации)
 
 ```text
 FAILED tests/api/test_compare_api.py::test_compare_two_published_ok - assert 501 == 200
@@ -121,6 +133,23 @@ FAILED tests/unit/test_compare_rules.py::test_invalid_ids_rejected - NotImplemen
 ```
 
 Причина падения — отсутствие поведения, как и положено красному коммиту.
+
+#### Зелёный прогон T-003
+
+```bash
+cd backend
+set "TEST_DATABASE_URL=postgresql+psycopg://tropa:change_me@localhost:5433/tropa_test"
+.venv\Scripts\pytest -q tests/api/test_compare_api.py tests/unit/test_compare_rules.py
+```
+
+```text
+...........                                                              [100%]
+11 passed
+```
+
+#### Изменения тестов после красного коммита
+
+В `tests/unit/test_compare_rules.py` заменены ожидания `is None` на `pytest.raises(DomainValidationError)`, потому что реальная валидация бросает исключение, а не возвращает `None`. В `tests/api/test_compare_api.py` тест `test_compare_item_fields` переведён с одного id на два id (`A1` и `A2`), так как endpoint требует 2–4 экскурсии; проверяется элемент с `id == A1`.
 
 ## Проверки качества кода
 

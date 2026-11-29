@@ -34,12 +34,12 @@ def test_compare_draft_removed(client: TestClient, dataset_a: dict[str, int]) ->
 
 
 def test_compare_item_fields(client: TestClient, dataset_a: dict[str, int]) -> None:
-    a1 = dataset_a["A1"]
-    response = client.get(f"/api/v1/excursions/compare?ids={_ids_param(a1)}")
+    a1, a2 = dataset_a["A1"], dataset_a["A2"]
+    response = client.get(f"/api/v1/excursions/compare?ids={_ids_param(a1, a2)}")
     assert response.status_code == 200
     data = response.json()
-    item = data["items"][0]
-    assert item["id"] == a1
+    item_by_id = {item["id"]: item for item in data["items"]}
+    item = item_by_id[a1]
     assert item["title"] == "Прогулка вокруг Шарташа"
     assert item["price_rub"] == 1500
     assert item["duration_hours"] == 2
