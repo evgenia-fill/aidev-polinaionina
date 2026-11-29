@@ -1,0 +1,50 @@
+"""Единый формат ошибок `api.md` §0.
+
+Формат ответа:
+
+    {"error": {"code": "validation_failed", "message": "Проверьте параметры",
+               "fields": [{"field": "price_from", "message": "..."}]}}
+
+Тексты ошибок берутся из `docs/api.md` §0 и §2, новые не придумываются.
+"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+GENERIC_MESSAGE = "Проверьте параметры"
+INTERNAL_MESSAGE = "Внутренняя ошибка сервера"
+
+
+@dataclass(frozen=True)
+class FieldError:
+    """Ошибка одного поля запроса."""
+
+    field: str
+    message: str
+
+
+class ApiError(Exception):
+    """Ошибка API, которую обработчик превращает в JSON формата `api.md` §0."""
+
+    status_code: int = 400
+    code: str = "validation_failed"
+    message: str = GENERIC_MESSAGE
+
+    def __init__(self, fields: Sequence[FieldError] | None = None) -> None:
+        super().__init__(self.message)
+        self.fields: list[FieldError] = list(fields or [])
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "code": self.code,
+            "message": self.message,
+            "fields": [{"field": item.field, "message": item.message} for item in self.fields],
+        }
+
+
+class DomainValidationError(ApiError):
+    """Нарушено правило ФТ: ответ 400 `validation_failed`.
+
+    Намеренно не наследует `ValueError`, чтобы Pydantic не заворачивал ошибку
+    в собственный `ValidationError` и текст поля оставался нашим.
+    """

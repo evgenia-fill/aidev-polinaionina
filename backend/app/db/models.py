@@ -1,0 +1,159 @@
+"""Модели SQLAlchemy: таблицы, которые читает фича «Поиск и фильтры».
+
+Схема повторяет `docs/data-model.md` §3 (таблицы чтения). Запись в эти таблицы
+фича не делает: их ведёт администратор в блоке Б-5.
+"""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    """База декларативных моделей."""
+
+
+class Country(Base):
+    __tablename__ = "country"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+
+
+class City(Base):
+    __tablename__ = "city"
+    __table_args__ = (UniqueConstraint("country_id", "name", name="city_country_name_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    country_id: Mapped[int] = mapped_column(ForeignKey("country.id"), nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    timezone: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class Place(Base):
+    __tablename__ = "place"
+    __table_args__ = (UniqueConstraint("city_id", "name", name="place_city_name_key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    city_id: Mapped[int] = mapped_column(ForeignKey("city.id"), nullable=False)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class Agency(Base):
+    __tablename__ = "agency"
+    __table_args__ = (
+        CheckConstraint(
+            "phone IS NOT NULL OR email IS NOT NULL OR website IS NOT NULL",
+            name="agency_contact_required",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    phone: Mapped[str | None] = mapped_column(Text)
+    email: Mapped[str | None] = mapped_column(Text)
+    website: Mapped[str | None] = mapped_column(Text)
+
+
+class Excursion(Base):
+    __tablename__ = "excursion"
+    __table_args__ = (
+        CheckConstraint("price_rub > 0", name="excursion_price_positive"),
+        CheckConstraint("duration_hours > 0", name="excursion_duration_positive"),
+        CheckConstraint("status IN ('draft','published')", name="excursion_status_known"),
+        Index("excursion_status_idx", "status"),
+        Index("excursion_status_price_idx", "status", "price_rub"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    agency_id: Mapped[int] = mapped_column(ForeignKey("agency.id"), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    price_rub: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    has_meal: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default="draft")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ExcursionPlace(Base):
+    __tablename__ = "excursion_place"
+    __table_args__ = (
+        CheckConstraint("position > 0", name="excursion_place_position_positive"),
+        UniqueConstraint("excursion_id", "position", name="excursion_place_position_key"),
+        Index("excursion_place_place_idx", "place_id"),
+    )
+
+    excursion_id: Mapped[int] = mapped_column(
+        ForeignKey("excursion.id", ondelete="CASCADE"), primary_key=True
+    )
+    place_id: Mapped[int] = mapped_column(ForeignKey("place.id"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class ExcursionDate(Base):
+    __tablename__ = "excursion_date"
+    __table_args__ = (
+        UniqueConstraint("excursion_id", "starts_at", name="excursion_date_starts_key"),
+        Index("excursion_date_starts_idx", "starts_at"),
+        Index("excursion_date_exc_starts_idx", "excursion_id", "starts_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    excursion_id: Mapped[int] = mapped_column(
+        ForeignKey("excursion.id", ondelete="CASCADE"), nullable=False
+    )
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class Photo(Base):
+    __tablename__ = "photo"
+    __table_args__ = (
+        CheckConstraint("position > 0", name="photo_position_positive"),
+        UniqueConstraint("excursion_id", "position", name="photo_position_key"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    excursion_id: Mapped[int] = mapped_column(
+        ForeignKey("excursion.id", ondelete="CASCADE"), nullable=False
+    )
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    alt: Mapped[str | None] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Review(Base):
+    __tablename__ = "review"
+    __table_args__ = (
+        CheckConstraint("score BETWEEN 1 AND 5", name="review_score_range"),
+        Index("review_excursion_idx", "excursion_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    excursion_id: Mapped[int] = mapped_column(
+        ForeignKey("excursion.id", ondelete="CASCADE"), nullable=False
+    )
+    score: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    text: Mapped[str | None] = mapped_column(Text)
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

@@ -1,0 +1,69 @@
+"""Сборка приложения FastAPI.
+
+Здесь только подключение роутеров и единый обработчик ошибок `api.md` §0.
+Бизнес-логики нет.
+"""
+
+import logging
+
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.api import search as search_api
+from app.core.errors import (
+    GENERIC_MESSAGE,
+    INTERNAL_MESSAGE,
+    ApiError,
+    DomainValidationError,
+    FieldError,
+)
+
+logger = logging.getLogger(__name__)
+
+API_PREFIX = "/api/v1"
+
+ROUTERS: tuple[APIRouter, ...] = (search_api.router,)
+
+
+def create_app() -> FastAPI:
+    """Собрать приложение."""
+    app = FastAPI(title="Тропа API", version="0.1.0")
+
+    for router in ROUTERS:
+        app.include_router(router, prefix=API_PREFIX)
+
+    @app.exception_handler(ApiError)
+    async def handle_api_error(request: Request, exc: ApiError) -> JSONResponse:
+        return JSONResponse(status_code=exc.status_code, content={"error": exc.to_dict()})
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_request_validation(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
+        fields = [
+            FieldError(field=str(error["loc"][-1]) if error.get("loc") else "body",
+                       message=GENERIC_MESSAGE)
+            for error in exc.errors()
+        ]
+        error = DomainValidationError(fields)
+        return JSONResponse(status_code=error.status_code, content={"error": error.to_dict()})
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Необработанная ошибка: %s", exc)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "internal_error",
+                    "message": INTERNAL_MESSAGE,
+                    "fields": [],
+                }
+            },
+        )
+
+    return app
+
+
+app = create_app()
