@@ -370,7 +370,7 @@ backend/
   app/
     main.py                         подключение роутера /api/v1/admin/session
     core/
-      config.py                     SESSION_SECRET_NAME, SESSION_MAX_AGE_SEC
+      config.py                     SESSION_MAX_AGE_SEC (30 мин)
       errors.py                     единый формат ошибок api.md §0
       clock.py                      get_now() -> datetime в UTC
       security.py                   hasher (argon2id), verify_password
