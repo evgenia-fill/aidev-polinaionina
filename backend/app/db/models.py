@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -162,6 +163,11 @@ class Review(Base):
 
 class AdminUser(Base):
     __tablename__ = "admin_user"
+    __table_args__ = (
+        CheckConstraint("failed_attempts >= 0", name="admin_user_attempts_non_negative"),
+        Index("admin_user_email_lower_uniq", text("lower(email)"), unique=True),
+        Index("admin_user_locked_idx", "locked_until"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     email: Mapped[str] = mapped_column(Text, nullable=False)
@@ -175,6 +181,7 @@ class AdminUser(Base):
 
 class AdminSession(Base):
     __tablename__ = "admin_session"
+    __table_args__ = (Index("admin_session_expires_idx", "expires_at"),)
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     admin_user_id: Mapped[int] = mapped_column(

@@ -6,17 +6,16 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.db.models import AdminSession
+from app.db.models import AdminSession, AdminUser
 from sqlalchemy import inspect
 from sqlalchemy.exc import IntegrityError
-
-from tests.conftest import make_admin_user
 
 
 def test_admin_user_email_lower_unique_index(db_session):
     """Индекс admin_user_email_lower_uniq обеспечивает уникальность email."""
-    make_admin_user(db_session, email="Admin@Demo.ru")
-    make_admin_user(db_session, email="admin@demo.ru")
+    first = AdminUser(email="Admin@Demo.ru", password_hash="hash1")
+    second = AdminUser(email="admin@demo.ru", password_hash="hash2")
+    db_session.add_all([first, second])
 
     with pytest.raises(IntegrityError):
         db_session.flush()
@@ -24,7 +23,12 @@ def test_admin_user_email_lower_unique_index(db_session):
 
 def test_admin_user_failed_attempts_check(db_session):
     """CHECK failed_attempts >= 0 отклоняет отрицательные значения."""
-    make_admin_user(db_session, failed_attempts=-1)
+    user = AdminUser(
+        email="admin@excursions-demo.ru",
+        password_hash="hash",
+        failed_attempts=-1,
+    )
+    db_session.add(user)
 
     with pytest.raises(IntegrityError):
         db_session.flush()
@@ -32,8 +36,10 @@ def test_admin_user_failed_attempts_check(db_session):
 
 def test_admin_session_expires_index(db_session):
     """Индекс admin_session_expires_idx присутствует."""
-    make_admin_user(db_session)
+    user = AdminUser(email="admin@demo.ru", password_hash="hash")
+    db_session.add(user)
     db_session.flush()
+
     engine = db_session.bind
     indexes = {idx["name"] for idx in inspect(engine).get_indexes("admin_session")}
     assert "admin_session_expires_idx" in indexes
@@ -41,7 +47,8 @@ def test_admin_session_expires_index(db_session):
 
 def test_admin_session_foreign_key(db_session):
     """admin_session.admin_user_id — внешний ключ с ON DELETE CASCADE."""
-    user = make_admin_user(db_session)
+    user = AdminUser(email="admin@demo.ru", password_hash="hash")
+    db_session.add(user)
     db_session.flush()
 
     session = AdminSession(
