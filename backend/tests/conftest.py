@@ -170,8 +170,18 @@ def geo(db_session: Session) -> dict[str, int]:
         Place(city_id=city.id, name="Граница Европы и Азии"),
     ]
     agencies = [
-        Agency(name="Уральские маршруты", phone="+7 (900) 000-11-22"),
-        Agency(name="Городские истории", email="info@gorod-demo.ru"),
+        Agency(
+            name="Уральские маршруты",
+            phone="+7 (900) 000-11-22",
+            email="info@ural-demo.ru",
+            website="https://ural-demo.ru",
+        ),
+        Agency(
+            name="Городские истории",
+            phone="+7 (900) 000-33-44",
+            email="hello@city-demo.ru",
+            website="https://city-demo.ru",
+        ),
     ]
     db_session.add_all([*places, *agencies])
     db_session.flush()
