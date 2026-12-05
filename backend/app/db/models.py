@@ -1,10 +1,11 @@
-"""Модели SQLAlchemy: таблицы, которые читает фича «Поиск и фильтры».
+"""Модели SQLAlchemy.
 
-Схема повторяет `docs/data-model.md` §3 (таблицы чтения). Запись в эти таблицы
-фича не делает: их ведёт администратор в блоке Б-5.
+Схема повторяет `docs/data-model.md` §3. Таблицы каталога читаются гостевыми
+фичами; `admin_user` и `admin_session` добавлены блоком Б-4.
 """
 
 from datetime import datetime
+from uuid import UUID
 
 from sqlalchemy import (
     Boolean,
@@ -157,3 +158,32 @@ class Review(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
+
+
+class AdminUser(Base):
+    __tablename__ = "admin_user"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    failed_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AdminSession(Base):
+    __tablename__ = "admin_session"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    admin_user_id: Mapped[int] = mapped_column(
+        ForeignKey("admin_user.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

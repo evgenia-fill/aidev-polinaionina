@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 import pytest
 from app.core.clock import get_now
 from app.db.models import (
+    AdminUser,
     Agency,
     Base,
     City,
@@ -92,6 +93,26 @@ def client(db_session: Session) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+def make_admin_user(
+    session: Session,
+    *,
+    email: str = "admin@excursions-demo.ru",
+    password_hash: str = "$argon2id$v=19$m=65536,t=3,p=4$...",
+    failed_attempts: int = 0,
+    locked_until: datetime | None = None,
+) -> AdminUser:
+    """Создать тестового администратора."""
+    user = AdminUser(
+        email=email,
+        password_hash=password_hash,
+        failed_attempts=failed_attempts,
+        locked_until=locked_until,
+    )
+    session.add(user)
+    session.flush()
+    return user
 
 
 def make_excursion(

@@ -26,6 +26,8 @@ EXPECTED_TABLES = {
     "excursion_date",
     "photo",
     "review",
+    "admin_user",
+    "admin_session",
 }
 
 
