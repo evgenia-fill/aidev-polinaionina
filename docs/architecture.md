@@ -152,9 +152,10 @@ frontend/                 SPA
 backend/
   app/main.py             сборка приложения
   app/api/                роутеры: geo, excursions, compare, events, admin_*
-  app/domain/             правила: поиск, рейтинг, публикация, сравнение
+  app/api/dependencies.py require_admin и другие зависимости
+  app/domain/             правила: поиск, рейтинг, публикация, сравнение, admin-session
   app/db/                 модели, сессии, репозитории
-  app/core/               конфиг, безопасность, ошибки
+  app/core/               конфиг, безопасность, ошибки, хэширование паролей
   migrations/             Alembic
   tests/                  pytest: unit, api, schema
 docs/                     требования и контракты
@@ -334,6 +335,128 @@ sequenceDiagram
 ### 11.7. Чем фича проверяется
 
 Проверки — [`testing.md`](testing.md): unit-тесты правил и api-тесты на наборе данных `design.md` 2.5 плюс пограничные наборы (даты, статусы, пагинация). Приёмка — критерии блока Б-1 в [`spec-blocks.md`](spec-blocks.md).
+
+## 12. Детализация фичи «Вход администратора и защита админских маршрутов» (Б-4)
+
+### 12.1. Границы фичи
+
+Фича — backend-часть блока Б-4 «Администратор: вход и сессии»: вход по email/паролю, серверная сессия, выход, защита всех маршрутов `/api/v1/admin/*`, блокировка после 5 неверных попыток, хранение пароля как argon2id-хэша.
+
+| Входит | Не входит |
+|---|---|
+| ФТ-1, ФТ-29, НФТ-2, НФТ-3 | НФТ-1 (TLS) — инфраструктура стенда; frontend-экран А-1 |
+| `POST/GET/DELETE /api/v1/admin/session` | управление каталогом (Б-5), журналы (Б-6), загрузка фото |
+| зависимость `require_admin` на роутере `/api/v1/admin` | регистрация, восстановление пароля, 2FA |
+| модели и миграции `admin_user`, `admin_session` | изменение других таблиц и миграций |
+
+### 12.2. Стек фичи
+
+| Слой | Технология | Почему для этой фичи |
+|---|---|---|
+| HTTP | Python 3.13, FastAPI, Pydantic v2 | валидация email/пароля, OpenAPI для контрактных тестов |
+| Домен | чистый Python в `app/domain` | правила блокировки, проверки пароля, политики сессии; легко тестировать без БД |
+| Данные | PostgreSQL 16, SQLAlchemy 2.0, psycopg 3 | хранение хэшей и сессий; транзакции при обновлении счётчика попыток |
+| Хэширование | argon2id через `argon2-cffi` | НФТ-2; устойчиво к перебору, рекомендовано OWASP |
+| Сессия | cookie `tropa_session` (httpOnly, Secure, SameSite=Lax) | НФТ-3; сервер может отозвать сессию, проще аудит, чем JWT |
+| Миграции | Alembic | таблицы `admin_user`, `admin_session` — новые таблицы фичи |
+| Тесты | pytest, httpx `TestClient`, транзакция на тест | unit-тесты правил + api-тесты на реальной PostgreSQL |
+
+Решение о сессиях и хэшировании — [`adr/005-sessii-i-avtorizaciya-admina.md`](adr/005-sessii-i-avtorizaciya-admina.md).
+
+### 12.3. Модули фичи
+
+```
+backend/
+  app/
+    main.py                         подключение роутера /api/v1/admin/session
+    core/
+      config.py                     SESSION_SECRET_NAME, SESSION_MAX_AGE_SEC
+      errors.py                     единый формат ошибок api.md §0
+      clock.py                      get_now() -> datetime в UTC
+      security.py                   hasher (argon2id), verify_password
+    api/
+      admin_session.py              POST/GET/DELETE /api/v1/admin/session
+      dependencies.py               require_admin
+    domain/
+      admin_session.py              правила блокировки, валидации, сроков сессии
+    db/
+      models.py                     AdminUser, AdminSession
+      session.py                    get_session
+      repositories/
+        admin_session.py            SQL: создание/чтение/удаление сессии, обновление попыток
+  migrations/versions/…               миграция admin_user, admin_session
+  tests/
+    conftest.py                     фабрика admin_user с хэшем
+    unit/test_admin_session_rules.py  правила без БД
+    api/test_admin_session_api.py     контрактные тесты
+```
+
+Правила слоёв:
+
+- Роутер только принимает JSON, вызывает домен и репозиторий, отдаёт Pydantic-модель и cookie.
+- Домен не знает SQL и HTTP: принимает `AdminUser` (или её поля) и `now`, возвращает результат или доменную ошибку.
+- SQL живёт только в `app/db/repositories/admin_session.py`.
+- `now` берётся из `get_now()`; тесты подменяют фиксированным моментом.
+- Пароль никогда не логируется и не возвращается в API.
+
+### 12.4. Поток данных
+
+```mermaid
+sequenceDiagram
+  participant F as Фронт (A-1)
+  participant R as api/admin_session.py
+  participant D as domain/admin_session.py
+  participant P as db/repositories/admin_session.py
+  participant DB as PostgreSQL
+  F->>R: POST /admin/session {email, password}
+  R->>R: Pydantic: email и password обязательны
+  R->>P: find_user_by_email(email)
+  P-->>R: AdminUser или None
+  R->>D: authenticate(user, password, now)
+  D->>D: locked_until > now? → 423 locked
+  D->>D: verify_password(password, hash)
+  alt верный пароль
+    D->>D: сброс failed_attempts
+    D-->>R: success
+    R->>P: create_session(user_id, now)
+    P-->>R: session_id
+    R-->>F: 200 + cookie tropa_session
+  else неверный пароль
+    D->>D: failed_attempts += 1; если 5 → locked_until = now + 15 мин
+    D-->>R: invalid_credentials
+    R-->>F: 401 invalid_credentials
+  end
+  F->>R: GET /admin/session (cookie)
+  R->>D: require_admin(cookie, now)
+  D->>P: find_session(session_id)
+  P-->>R: AdminSession или None
+  D->>D: expires_at > now? → 401 unauthorized
+  D-->>R: admin
+  R-->>F: 200 {email}
+  F->>R: DELETE /admin/session (cookie)
+  R->>P: delete_session(session_id)
+  R-->>F: 204, cookie с истёшим сроком
+```
+
+### 12.5. Сквозные правила фичи
+
+- **Только администратор.** Учётная запись создаётся владельцем при развёртывании (БП-7); самостоятельной регистрации нет.
+- **Блокировка.** 5 неверных попыток подряд → `locked_until = now + 15 минут` (ФТ-1, БП-10). Счётчик сбрасывается при успешном входе.
+- **Сессия.** `expires_at = last_seen_at + 30 минут` (ФТ-29, БП-11). При каждом запросе к `/api/v1/admin/*` обновляется `last_seen_at` и `expires_at`.
+- **Защита маршрутов.** Все админские маршруты включаются с общей зависимостью `require_admin` на уровне роутера; запрос без действующей сессии получает `401 unauthorized` (НФТ-3).
+- **Пароль.** Только argon2id; в БД, ответах и логах нет открытого пароля (НФТ-2).
+- **Ошибки.** Формат и тексты — `api.md` §0 и §6; тексты интерфейса — `design.md` 2.4.
+
+### 12.6. Что нельзя трогать в этой фиче
+
+- `docs/api.md`, `docs/data-model.md` — контракты фиксированы; расхождение = остановка и вопрос архитектору.
+- Гостевые маршруты, поиск, карточка, сравнение, журналы, загрузку фото.
+- Таблицы и миграции других блоков.
+- Функции из «не входит» (`spec.md` §6): регистрация, избранное, оплата, отзывы гостя, чат, другие валюты и языки.
+
+### 12.7. Чем фича проверяется
+
+Проверки — [`docs/testing.md`](docs/testing.md) §7. Приёмка — критерии блока Б-4 в [`spec-blocks.md`](spec-blocks.md).
 
 ## Ворота проектирования
 

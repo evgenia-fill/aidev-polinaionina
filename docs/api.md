@@ -246,17 +246,76 @@ GET /api/v1/excursions?place_id=1&date=2026-12-05&sort=price&page=1
 
 ## 6. Администратор: вход и сессия
 
+### 6.1. Общие правила
+
+- Сессия хранится на сервере в таблице `admin_session` ([`data-model.md`](data-model.md) §3).
+- Идентификатор сессии передаётся в cookie `tropa_session` (httpOnly, Secure, SameSite=Lax).
+- `expires_at` устанавливается на 30 минут после `last_seen_at`; при каждом запросе к `/api/v1/admin/*` обновляется `last_seen_at` и `expires_at`.
+- Пароль хранится как argon2id-хэш; в ответах и логах открытый пароль не появляется (НФТ-2).
+
+### 6.2. `POST /api/v1/admin/session` — вход
+
 ```http
 POST /api/v1/admin/session
 {"email": "admin@excursions-demo.ru", "password": "…"}
 ```
 
-- Успех: 200 `{"email": "admin@excursions-demo.ru"}`, cookie `tropa_session`.
-- Неверные данные: 401 `invalid_credentials`, «Неверный email или пароль».
-- 5 ошибок подряд: 423 `locked`, «Вход заблокирован на 15 минут» (ФТ-1, БП-10).
-- Пароль короче 12 символов не создаётся при развёртывании (ФТ-29, БП-11).
-- `GET /admin/session` возвращает администратора, если сессия жива; после 30 минут бездействия — 401 «Сессия завершена. Войдите снова» (ФТ-29).
-- `DELETE /admin/session` завершает сессию.
+| Поле | Тип | Обязателен | Правило |
+|---|---|---|---|
+| `email` | string | да | непустой email |
+| `password` | string | да | непустой пароль |
+
+Ответы:
+
+- **200** `{"email": "admin@excursions-demo.ru"}` + cookie `tropa_session` со сроком `expires_at`.
+- **400** `validation_failed`, если тело не JSON или отсутствует `email`/`password`.
+- **401** `invalid_credentials`, «Неверный email или пароль» — при неверном email/пароле, если аккаунт не заблокирован.
+- **423** `locked`, «Вход заблокирован на 15 минут» — если `locked_until > now` (ФТ-1, БП-10).
+- **429** `rate_limited` — при слишком частых запросах (ограничение на `/admin/session`).
+
+При каждой неудаче счётчик `failed_attempts` увеличивается; при 5-м неверном пароле подряд выставляется `locked_until = now + 15 минут`. Успешный вход сбрасывает `failed_attempts` в 0.
+
+### 6.3. `GET /api/v1/admin/session` — проверка сессии
+
+```http
+GET /api/v1/admin/session
+Cookie: tropa_session=...
+```
+
+- **200** `{"email": "admin@excursions-demo.ru"}` — сессия действительна.
+- **401** `unauthorized`, «Сессия завершена. Войдите снова» — cookie отсутствует, сессия не найдена или `expires_at ≤ now` (ФТ-29).
+
+### 6.4. `DELETE /api/v1/admin/session` — выход
+
+```http
+DELETE /api/v1/admin/session
+Cookie: tropa_session=...
+```
+
+- **204** — сессия удалена из БД, cookie `tropa_session` с истёкшим сроком возвращается клиенту.
+- **401** `unauthorized` — если cookie/сессия недействительны; выход без сессии всё равно завершается без ошибки, но реализация может ответить 204.
+
+### 6.5. Защита всех админских маршрутов
+
+Все маршруты `/api/v1/admin/*` подключаются с общей зависимостью `require_admin`, которая:
+
+1. Читает cookie `tropa_session`.
+2. Ищет сессию в `admin_session`.
+3. Проверяет `expires_at > now`.
+4. Обновляет `last_seen_at` и `expires_at`.
+5. Возвращает объект администратора.
+
+При отсутствии/истечении сессии — **401** `unauthorized`, «Сессия завершена. Войдите снова» (НФТ-3).
+
+### 6.6. Ошибки блока
+
+| HTTP | `code` | Поле | Текст / когда |
+|---|---|---|---|
+| 400 | `validation_failed` | `email` / `password` | отсутствует поле или пустое |
+| 401 | `invalid_credentials` | — | «Неверный email или пароль» |
+| 401 | `unauthorized` | — | «Сессия завершена. Войдите снова» |
+| 423 | `locked` | — | «Вход заблокирован на 15 минут» |
+| 429 | `rate_limited` | — | слишком много запросов |
 
 ## 7. Администратор: экскурсии
 
