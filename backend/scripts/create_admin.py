@@ -8,12 +8,12 @@ import argparse
 import os
 import sys
 
-from argon2 import PasswordHasher
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from app.core.security import hash_password  # noqa: E402
 from app.db.models import AdminUser  # noqa: E402
 
 MIN_PASSWORD_LENGTH = 12
@@ -37,8 +37,7 @@ def main() -> None:
         print("Ошибка: задайте DATABASE_URL", file=sys.stderr)
         sys.exit(1)
 
-    hasher = PasswordHasher()
-    password_hash = hasher.hash(args.password)
+    password_hash = hash_password(args.password)
 
     engine = create_engine(database_url)
     with Session(engine) as session:

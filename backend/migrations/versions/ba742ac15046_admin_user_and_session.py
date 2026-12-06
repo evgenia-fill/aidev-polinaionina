@@ -23,7 +23,7 @@ def upgrade() -> None:
         sa.Column('id', sa.Integer(), nullable=False),
         sa.Column('email', sa.Text(), nullable=False),
         sa.Column('password_hash', sa.Text(), nullable=False),
-        sa.Column('failed_attempts', sa.Integer(), nullable=False),
+        sa.Column('failed_attempts', sa.SmallInteger(), nullable=False),
         sa.Column('locked_until', sa.DateTime(timezone=True), nullable=True),
         sa.Column(
             'created_at',
