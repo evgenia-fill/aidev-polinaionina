@@ -48,3 +48,27 @@ class DomainValidationError(ApiError):
     Намеренно не наследует `ValueError`, чтобы Pydantic не заворачивал ошибку
     в собственный `ValidationError` и текст поля оставался нашим.
     """
+
+
+class InvalidCredentialsError(ApiError):
+    """Неверный email или пароль (api.md §6.6)."""
+
+    status_code: int = 401
+    code: str = "invalid_credentials"
+    message: str = "Неверный email или пароль"
+
+
+class UnauthorizedError(ApiError):
+    """Сессия отсутствует или истекла (api.md §6.6)."""
+
+    status_code: int = 401
+    code: str = "unauthorized"
+    message: str = "Сессия завершена. Войдите снова"
+
+
+class LockedError(ApiError):
+    """Вход заблокирован после 5 неверных попыток (api.md §6.6)."""
+
+    status_code: int = 423
+    code: str = "locked"
+    message: str = "Вход заблокирован на 15 минут"

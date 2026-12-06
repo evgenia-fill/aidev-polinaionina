@@ -10,6 +10,7 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from app.api import admin_session as admin_session_api
 from app.api import compare as compare_api
 from app.api import excursion as excursion_api
 from app.api import search as search_api
@@ -25,7 +26,12 @@ logger = logging.getLogger(__name__)
 
 API_PREFIX = "/api/v1"
 
-ROUTERS: tuple[APIRouter, ...] = (search_api.router, compare_api.router, excursion_api.router)
+ROUTERS: tuple[APIRouter, ...] = (
+    search_api.router,
+    compare_api.router,
+    excursion_api.router,
+    admin_session_api.router,
+)
 
 
 def create_app() -> FastAPI:

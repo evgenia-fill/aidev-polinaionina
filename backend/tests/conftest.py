@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 
 import pytest
 from app.core.clock import get_now
+from app.core.security import hash_password
 from app.db.models import (
     AdminUser,
     Agency,
@@ -99,11 +100,17 @@ def make_admin_user(
     session: Session,
     *,
     email: str = "admin@excursions-demo.ru",
-    password_hash: str = "$argon2id$v=19$m=65536,t=3,p=4$...",
+    password: str | None = None,
+    password_hash: str | None = None,
     failed_attempts: int = 0,
     locked_until: datetime | None = None,
 ) -> AdminUser:
-    """Создать тестового администратора."""
+    """Создать тестового администратора.
+
+    Передайте либо `password` (будет захэширован), либо `password_hash`.
+    """
+    if password_hash is None:
+        password_hash = hash_password(password or "SecurePass123!")
     user = AdminUser(
         email=email,
         password_hash=password_hash,
@@ -113,6 +120,12 @@ def make_admin_user(
     session.add(user)
     session.flush()
     return user
+
+
+@pytest.fixture()
+def admin_user(db_session: Session) -> AdminUser:
+    """Тестовый администратор с паролем SecurePass123!."""
+    return make_admin_user(db_session, password="SecurePass123!")
 
 
 def make_excursion(
