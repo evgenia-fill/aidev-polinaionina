@@ -16,11 +16,14 @@ from app.db.models import AdminUser
 from app.db.repositories import admin_session as repository
 from app.db.session import get_session
 
+SessionDep = Annotated[Session, Depends(get_session)]
+NowDep = Annotated[datetime, Depends(get_now)]
+
 
 def require_admin(
     tropa_session: Annotated[str | None, Cookie(alias="tropa_session")] = None,
-    session: Session = Depends(get_session),
-    now: datetime = Depends(get_now),
+    session: SessionDep = None,  # type: ignore[assignment]
+    now: NowDep = None,  # type: ignore[assignment]
 ) -> AdminUser:
     """Проверить сессию администратора и вернуть учётную запись."""
     if tropa_session is None:
@@ -28,7 +31,7 @@ def require_admin(
     try:
         session_id = UUID(tropa_session)
     except ValueError:
-        raise UnauthorizedError()
+        raise UnauthorizedError() from None
 
     admin_session = repository.find_valid_session(session, session_id, now)
     if admin_session is None:

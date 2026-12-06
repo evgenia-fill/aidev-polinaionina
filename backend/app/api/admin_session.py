@@ -3,6 +3,7 @@
 `api.md` §6.
 """
 
+import contextlib
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID
@@ -14,9 +15,9 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import require_admin
 from app.core.clock import get_now
 from app.core.errors import (
+    GENERIC_MESSAGE,
     DomainValidationError,
     FieldError,
-    GENERIC_MESSAGE,
     InvalidCredentialsError,
     LockedError,
 )
@@ -104,10 +105,8 @@ def logout(
 ) -> None:
     """Выйти и удалить сессию."""
     if tropa_session is not None:
-        try:
+        with contextlib.suppress(ValueError):
             repository.delete_session(session, UUID(tropa_session))
-        except ValueError:
-            pass
     response.delete_cookie(
         key="tropa_session",
         path="/",

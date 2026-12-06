@@ -156,7 +156,10 @@ def test_login_validation_empty_password(db_session):
 def test_login_unknown_email(db_session):
     """TC-A16: несуществующий email → 401 invalid_credentials."""
     client = _client(db_session, FIXED_NOW)
-    resp = client.post("/api/v1/admin/session", json={"email": "missing@demo.ru", "password": PASSWORD})
+    resp = client.post(
+        "/api/v1/admin/session",
+        json={"email": "missing@demo.ru", "password": PASSWORD},
+    )
     assert resp.status_code == 401
     assert resp.json()["error"]["code"] == "invalid_credentials"
 
