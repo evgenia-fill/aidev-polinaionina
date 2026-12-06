@@ -20,6 +20,7 @@ from app.core.errors import (
     InvalidCredentialsError,
     LockedError,
 )
+from app.db.models import AdminUser
 from app.db.repositories import admin_session as repository
 from app.db.session import get_session
 from app.domain.admin_session import Authenticator, SessionPolicy
@@ -47,24 +48,73 @@ def login(
     now: NowDep,
 ) -> dict[str, object]:
     """Вход администратора по email/паролю."""
-    raise NotImplementedError
+    if not body.email:
+        raise DomainValidationError([FieldError("email", GENERIC_MESSAGE)])
+    if not body.password:
+        raise DomainValidationError([FieldError("password", GENERIC_MESSAGE)])
+
+    user = repository.find_user_by_email(session, body.email)
+    if user is None:
+        raise InvalidCredentialsError()
+
+    authenticator = Authenticator(lambda: now)
+    outcome = authenticator.authenticate(
+        password=body.password,
+        password_hash=user.password_hash,
+        failed_attempts=user.failed_attempts,
+        locked_until=user.locked_until,
+    )
+
+    repository.update_failed_attempts(
+        session, user.id, outcome.failed_attempts, outcome.locked_until
+    )
+
+    if outcome.reason == "locked":
+        raise LockedError()
+    if not outcome.success:
+        raise InvalidCredentialsError()
+
+    session_id = repository.create_session(session, user.id, now)
+    response.set_cookie(
+        key="tropa_session",
+        value=str(session_id),
+        httponly=True,
+        secure=True,
+        samesite="lax",
+        path="/",
+        expires=SessionPolicy.expires_at(now),
+    )
+    return {"email": user.email}
 
 
 @router.get("/session", response_model=_AdminOut)
-def check_session(admin: Annotated[object, Depends(require_admin)]) -> dict[str, object]:
+def check_session(
+    admin: Annotated[AdminUser, Depends(require_admin)],
+) -> dict[str, object]:
     """Проверить действующую сессию."""
-    raise NotImplementedError
+    return {"email": admin.email}
 
 
 @router.delete("/session", status_code=204)
 def logout(
     response: Response,
-    admin: Annotated[object, Depends(require_admin)],
+    admin: Annotated[AdminUser, Depends(require_admin)],
     session: SessionDep,
-    session_id: Annotated[str | None, Cookie(alias="tropa_session")] = None,
+    tropa_session: Annotated[str | None, Cookie(alias="tropa_session")] = None,
 ) -> None:
     """Выйти и удалить сессию."""
-    raise NotImplementedError
+    if tropa_session is not None:
+        try:
+            repository.delete_session(session, UUID(tropa_session))
+        except ValueError:
+            pass
+    response.delete_cookie(
+        key="tropa_session",
+        path="/",
+        secure=True,
+        httponly=True,
+        samesite="lax",
+    )
 
 
 # Временные заглушки для проверки НФТ-3 (T-006); будут заменены в Б-5/Б-6.

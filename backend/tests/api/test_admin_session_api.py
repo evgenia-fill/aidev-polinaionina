@@ -42,7 +42,7 @@ def test_login_success(admin_user, db_session):
     assert "tropa_session=" in cookie
     assert "HttpOnly" in cookie
     assert "Secure" in cookie
-    assert "SameSite=Lax" in cookie
+    assert "samesite=lax" in cookie.lower()
     assert "Path=/" in cookie
 
 
