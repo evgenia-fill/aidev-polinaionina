@@ -190,6 +190,13 @@ def list_excursions(session: SessionDep, now: NowDep) -> AdminExcursionListOut:
     )
 
 
+@router.get("/excursions/{excursion_id}", response_model=ExcursionOut)
+def get_excursion_admin(excursion_id: int, session: SessionDep) -> ExcursionOut:
+    """Детали экскурсии для формы администратора (дополнение к api.md §7)."""
+    excursion = _require_excursion(session, excursion_id)
+    return _excursion_out(session, excursion)
+
+
 @router.post(
     "/excursions", response_model=ExcursionOut, status_code=status.HTTP_201_CREATED
 )

@@ -45,6 +45,7 @@
 | `GET /admin/session` | ФТ-29 | текущий администратор или 401 | 401 |
 | `DELETE /admin/session` | ФТ-29 | 204 | 401 |
 | `GET /admin/excursions` | ФТ-25, ФТ-27 | список со статусами и черновиками | 401 |
+| `GET /admin/excursions/{id}` | ФТ-25, ФТ-26, ФТ-28 | детали экскурсии для формы администратора | 401, 404 |
 | `POST /admin/excursions` | ФТ-25, ФТ-26, ФТ-28 | созданная экскурсия (черновик) | 400, 401 |
 | `PATCH /admin/excursions/{id}` | ФТ-25, ФТ-26, ФТ-28 | обновлённая экскурсия | 400, 401, 404 |
 | `POST /admin/excursions/{id}/publish` | ФТ-25 | статус `published` | 401, 404, 409 |
@@ -318,6 +319,15 @@ Cookie: tropa_session=...
 | 429 | `rate_limited` | — | слишком много запросов |
 
 ## 7. Администратор: экскурсии
+
+> **Дополнение (ДЗ 10, часть 2).** Добавлен `GET /admin/excursions/{id}` — чтение одной
+> экскурсии для формы администратора (без него форма редактирования не может
+> загрузить описание, места и даты: `GET /admin/excursions` отдаёт только список).
+> Требует подтверждения архитектора и владельца как изменение контракта.
+
+`GET /admin/excursions/{id}` — `200` с телом как у `POST /admin/excursions` (поля
+`id`, `title`, `status`, `agency_id`, `price_rub`, `duration_hours`, `has_meal`,
+`place_ids`, `dates`); неизвестный `id` → `404 not_found`.
 
 `POST /admin/excursions` и `PATCH /admin/excursions/{id}`:
 
