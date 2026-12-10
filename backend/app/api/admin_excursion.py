@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import require_admin
+from app.api.dependencies import AdminDep, require_admin
 from app.core.clock import get_now
 from app.core.errors import (
     GENERIC_MESSAGE,
@@ -23,8 +23,9 @@ from app.core.errors import (
     NotFoundError,
     PublicationBlockedError,
 )
-from app.db.models import Excursion
+from app.db.models import AdminUser, Excursion
 from app.db.repositories import admin_excursion as repository
+from app.db.repositories import audit as audit_repository
 from app.db.session import get_session
 from app.domain.publication import publication_blockers, validate_excursion_fields
 
@@ -32,6 +33,19 @@ router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
 SessionDep = Annotated[Session, Depends(get_session)]
 NowDep = Annotated[datetime, Depends(get_now)]
+
+
+def _audit(
+    session: Session, admin: AdminUser, action: str, excursion_id: int
+) -> None:
+    """Записать действие администратора с экскурсией в журнал (ФТ-30)."""
+    audit_repository.record_admin_action(
+        session,
+        admin_user_id=admin.id,
+        action=action,
+        entity_type="excursion",
+        entity_id=excursion_id,
+    )
 
 
 # --- Модели -----------------------------------------------------------------
@@ -180,7 +194,7 @@ def list_excursions(session: SessionDep, now: NowDep) -> AdminExcursionListOut:
     "/excursions", response_model=ExcursionOut, status_code=status.HTTP_201_CREATED
 )
 def create_excursion(
-    body: ExcursionIn, session: SessionDep, now: NowDep
+    body: ExcursionIn, session: SessionDep, now: NowDep, admin: AdminDep
 ) -> ExcursionOut:
     validate_excursion_fields(
         title=body.title,
@@ -203,12 +217,17 @@ def create_excursion(
         dates=_normalize_dates(body.dates),
         now=now,
     )
+    _audit(session, admin, "create", excursion.id)
     return _excursion_out(session, excursion)
 
 
 @router.patch("/excursions/{excursion_id}", response_model=ExcursionOut)
 def patch_excursion(
-    excursion_id: int, body: ExcursionPatch, session: SessionDep, now: NowDep
+    excursion_id: int,
+    body: ExcursionPatch,
+    session: SessionDep,
+    now: NowDep,
+    admin: AdminDep,
 ) -> ExcursionOut:
     excursion = _require_excursion(session, excursion_id)
     provided = body.model_dump(exclude_unset=True)
@@ -254,6 +273,7 @@ def patch_excursion(
         dates=dates,
         now=now,
     )
+    _audit(session, admin, "update", excursion.id)
     return _excursion_out(session, excursion)
 
 
@@ -262,7 +282,7 @@ def patch_excursion(
 
 @router.post("/excursions/{excursion_id}/publish", response_model=ExcursionOut)
 def publish_excursion(
-    excursion_id: int, session: SessionDep, now: NowDep
+    excursion_id: int, session: SessionDep, now: NowDep, admin: AdminDep
 ) -> ExcursionOut:
     excursion = _require_excursion(session, excursion_id)
     place_ids = repository.place_ids_of(session, excursion.id)
@@ -284,15 +304,17 @@ def publish_excursion(
         raise PublicationBlockedError(blockers)
 
     repository.set_status(session, excursion, "published", now)
+    _audit(session, admin, "publish", excursion.id)
     return _excursion_out(session, excursion)
 
 
 @router.post("/excursions/{excursion_id}/unpublish", response_model=ExcursionOut)
 def unpublish_excursion(
-    excursion_id: int, session: SessionDep, now: NowDep
+    excursion_id: int, session: SessionDep, now: NowDep, admin: AdminDep
 ) -> ExcursionOut:
     excursion = _require_excursion(session, excursion_id)
     repository.set_status(session, excursion, "draft", now)
+    _audit(session, admin, "unpublish", excursion.id)
     return _excursion_out(session, excursion)
 
 
@@ -305,7 +327,7 @@ def unpublish_excursion(
     status_code=status.HTTP_201_CREATED,
 )
 def add_photo(
-    excursion_id: int, body: PhotoIn, session: SessionDep
+    excursion_id: int, body: PhotoIn, session: SessionDep, admin: AdminDep
 ) -> PhotoOut:
     excursion = _require_excursion(session, excursion_id)
     url = body.url.strip()
@@ -314,4 +336,5 @@ def add_photo(
     photo = repository.add_photo(
         session, excursion.id, url=url, alt=body.alt
     )
+    _audit(session, admin, "add_photo", excursion.id)
     return PhotoOut(id=photo.id, url=photo.url)

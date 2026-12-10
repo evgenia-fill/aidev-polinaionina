@@ -14,15 +14,16 @@ from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import require_admin
+from app.api.dependencies import AdminDep, require_admin
 from app.core.errors import (
     GENERIC_MESSAGE,
     DomainValidationError,
     FieldError,
     NotFoundError,
 )
-from app.db.models import Agency
+from app.db.models import AdminUser, Agency
 from app.db.repositories import admin_catalog as repository
+from app.db.repositories import audit as audit_repository
 from app.db.session import get_session
 from app.domain.admin_catalog import clean_contacts, clean_name, clean_timezone
 
@@ -31,6 +32,19 @@ T = TypeVar("T")
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
 SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def _audit(
+    session: Session, admin: AdminUser, action: str, entity_type: str, entity_id: int
+) -> None:
+    """Записать действие администратора в журнал (ФТ-30)."""
+    audit_repository.record_admin_action(
+        session,
+        admin_user_id=admin.id,
+        action=action,
+        entity_type=entity_type,
+        entity_id=entity_id,
+    )
 
 
 # --- Модели запроса и ответа ------------------------------------------------
@@ -142,17 +156,20 @@ def list_agencies(session: SessionDep) -> AgencyListOut:
 
 
 @router.post("/agencies", response_model=AgencyOut, status_code=status.HTTP_201_CREATED)
-def create_agency(body: AgencyIn, session: SessionDep) -> AgencyOut:
+def create_agency(body: AgencyIn, session: SessionDep, admin: AdminDep) -> AgencyOut:
     name = clean_name(body.name)
     phone, email, website = clean_contacts(body.phone, body.email, body.website)
     agency = repository.create_agency(
         session, name=name, phone=phone, email=email, website=website
     )
+    _audit(session, admin, "create", "agency", agency.id)
     return _agency_out(agency)
 
 
 @router.patch("/agencies/{agency_id}", response_model=AgencyOut)
-def patch_agency(agency_id: int, body: AgencyPatch, session: SessionDep) -> AgencyOut:
+def patch_agency(
+    agency_id: int, body: AgencyPatch, session: SessionDep, admin: AdminDep
+) -> AgencyOut:
     agency = repository.get_agency(session, agency_id)
     if agency is None:
         raise NotFoundError()
@@ -169,6 +186,7 @@ def patch_agency(agency_id: int, body: AgencyPatch, session: SessionDep) -> Agen
     repository.update_agency(
         session, agency, name=name, phone=phone, email=email, website=website
     )
+    _audit(session, admin, "update", "agency", agency.id)
     return _agency_out(agency)
 
 
@@ -185,20 +203,24 @@ def list_countries(session: SessionDep) -> CountryListOut:
 
 
 @router.post("/countries", response_model=CountryOut, status_code=status.HTTP_201_CREATED)
-def create_country(body: CountryIn, session: SessionDep) -> CountryOut:
+def create_country(body: CountryIn, session: SessionDep, admin: AdminDep) -> CountryOut:
     name = clean_name(body.name)
     country = _create_or_conflict(lambda: repository.create_country(session, name=name))
+    _audit(session, admin, "create", "country", country.id)
     return CountryOut(id=country.id, name=country.name)
 
 
 @router.patch("/countries/{country_id}", response_model=CountryOut)
-def patch_country(country_id: int, body: CountryPatch, session: SessionDep) -> CountryOut:
+def patch_country(
+    country_id: int, body: CountryPatch, session: SessionDep, admin: AdminDep
+) -> CountryOut:
     country = repository.get_country(session, country_id)
     if country is None:
         raise NotFoundError()
     if "name" in body.model_fields_set:
         name = clean_name(body.name)
         _create_or_conflict(lambda: repository.update_country(session, country, name=name))
+        _audit(session, admin, "update", "country", country.id)
     return CountryOut(id=country.id, name=country.name)
 
 
@@ -219,7 +241,7 @@ def list_cities(
 
 
 @router.post("/cities", response_model=CityOut, status_code=status.HTTP_201_CREATED)
-def create_city(body: CityIn, session: SessionDep) -> CityOut:
+def create_city(body: CityIn, session: SessionDep, admin: AdminDep) -> CityOut:
     name = clean_name(body.name)
     timezone = clean_timezone(body.timezone)
     city = _create_or_conflict(
@@ -227,11 +249,14 @@ def create_city(body: CityIn, session: SessionDep) -> CityOut:
             session, country_id=body.country_id, name=name, timezone=timezone
         )
     )
+    _audit(session, admin, "create", "city", city.id)
     return CityOut(id=city.id, country_id=city.country_id, name=city.name, timezone=city.timezone)
 
 
 @router.patch("/cities/{city_id}", response_model=CityOut)
-def patch_city(city_id: int, body: CityPatch, session: SessionDep) -> CityOut:
+def patch_city(
+    city_id: int, body: CityPatch, session: SessionDep, admin: AdminDep
+) -> CityOut:
     city = repository.get_city(session, city_id)
     if city is None:
         raise NotFoundError()
@@ -246,6 +271,7 @@ def patch_city(city_id: int, body: CityPatch, session: SessionDep) -> CityOut:
 
     if fields:
         _create_or_conflict(lambda: repository.update_city(session, city, **fields))
+        _audit(session, admin, "update", "city", city.id)
     return CityOut(id=city.id, country_id=city.country_id, name=city.name, timezone=city.timezone)
 
 
@@ -266,16 +292,19 @@ def list_places(
 
 
 @router.post("/places", response_model=PlaceOut, status_code=status.HTTP_201_CREATED)
-def create_place(body: PlaceIn, session: SessionDep) -> PlaceOut:
+def create_place(body: PlaceIn, session: SessionDep, admin: AdminDep) -> PlaceOut:
     name = clean_name(body.name)
     place = _create_or_conflict(
         lambda: repository.create_place(session, city_id=body.city_id, name=name)
     )
+    _audit(session, admin, "create", "place", place.id)
     return PlaceOut(id=place.id, city_id=place.city_id, name=place.name)
 
 
 @router.patch("/places/{place_id}", response_model=PlaceOut)
-def patch_place(place_id: int, body: PlacePatch, session: SessionDep) -> PlaceOut:
+def patch_place(
+    place_id: int, body: PlacePatch, session: SessionDep, admin: AdminDep
+) -> PlaceOut:
     place = repository.get_place(session, place_id)
     if place is None:
         raise NotFoundError()
@@ -288,6 +317,7 @@ def patch_place(place_id: int, body: PlacePatch, session: SessionDep) -> PlaceOu
 
     if fields:
         _create_or_conflict(lambda: repository.update_place(session, place, **fields))
+        _audit(session, admin, "update", "place", place.id)
     return PlaceOut(id=place.id, city_id=place.city_id, name=place.name)
 
 

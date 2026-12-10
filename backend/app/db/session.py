@@ -16,6 +16,12 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 def get_session() -> Iterator[Session]:
-    """Зависимость FastAPI: сессия на запрос."""
+    """Зависимость FastAPI: сессия на запрос.
+
+    Транзакция фиксируется после успешного ответа; при ошибке в обработчике
+    исключение проходит через `yield`, коммит не выполняется, а контекст
+    закрывает сессию с откатом.
+    """
     with SessionLocal() as session:
         yield session
+        session.commit()
