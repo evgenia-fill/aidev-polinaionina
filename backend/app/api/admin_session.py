@@ -116,12 +116,7 @@ def logout(
     )
 
 
-# Временные заглушки для проверки НФТ-3 (T-006); будут заменены в Б-5/Б-6.
-@router.get("/excursions", dependencies=[Depends(require_admin)], status_code=200)
-def _admin_excursions_stub() -> dict[str, object]:
-    return {}
-
-
+# Временная заглушка для проверки НФТ-3 (T-006); будет заменена в Б-6.
 @router.get("/audit", dependencies=[Depends(require_admin)], status_code=200)
 def _admin_audit_stub() -> dict[str, object]:
     return {}

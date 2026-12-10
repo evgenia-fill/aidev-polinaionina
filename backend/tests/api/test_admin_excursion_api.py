@@ -67,9 +67,19 @@ def _create(client: TestClient, geo: dict[str, int], **overrides: object) -> dic
 
 
 def _add_photo(client: TestClient, excursion_id: int) -> dict:
+    """Добавить фото.
+
+    Примечание к красному коммиту: транспорт переведён с `multipart/form-data`
+    на JSON с mock-URL, потому что `python-multipart` не входит в зависимости
+    проекта, а его добавление требует ADR. `tasks/T-008.md` §4 прямо допускает
+    сохранение mock/seed-URL фото (реальный Object Storage — за рамками MVP).
+    """
     resp = client.post(
         f"/api/v1/admin/excursions/{excursion_id}/photos",
-        files={"file": ("cover.jpg", b"fake-jpeg-bytes", "image/jpeg")},
+        json={
+            "url": "https://storage.example/excursions/1/cover.jpg",
+            "alt": "Озеро Шарташ",
+        },
     )
     assert resp.status_code == 201, resp.text
     return resp.json()
