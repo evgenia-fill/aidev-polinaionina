@@ -122,11 +122,6 @@ def _admin_excursions_stub() -> dict[str, object]:
     return {}
 
 
-@router.post("/agencies", dependencies=[Depends(require_admin)], status_code=200)
-def _admin_agencies_stub() -> dict[str, object]:
-    return {}
-
-
 @router.get("/audit", dependencies=[Depends(require_admin)], status_code=200)
 def _admin_audit_stub() -> dict[str, object]:
     return {}

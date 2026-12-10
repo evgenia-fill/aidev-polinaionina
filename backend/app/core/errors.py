@@ -72,3 +72,19 @@ class LockedError(ApiError):
     status_code: int = 423
     code: str = "locked"
     message: str = "Вход заблокирован на 15 минут"
+
+
+class NotFoundError(ApiError):
+    """Объект не найден (api.md §0)."""
+
+    status_code: int = 404
+    code: str = "not_found"
+    message: str = "Объект не найден"
+
+
+class PublicationBlockedError(ApiError):
+    """Публикация невозможна: не заполнены обязательные поля (api.md §0, §7)."""
+
+    status_code: int = 409
+    code: str = "publication_blocked"
+    message: str = "Публикация невозможна: заполните обязательные поля"
