@@ -228,19 +228,21 @@ CREATE TABLE admin_user (
   id              serial PRIMARY KEY,
   email           text NOT NULL,
   password_hash   text NOT NULL,                                          -- argon2id, НФТ-2
-  failed_attempts smallint NOT NULL DEFAULT 0,
+  failed_attempts smallint NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
   locked_until    timestamptz,                                            -- БП-10
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 CREATE UNIQUE INDEX admin_user_email_lower_uniq ON admin_user (lower(email));
+CREATE INDEX admin_user_locked_idx ON admin_user (locked_until);        -- проверка блокировки
 
 CREATE TABLE admin_session (
-  id            uuid PRIMARY KEY,
+  id            uuid PRIMARY KEY,                                         -- значение cookie tropa_session
   admin_user_id int NOT NULL REFERENCES admin_user(id) ON DELETE CASCADE,
   created_at    timestamptz NOT NULL DEFAULT now(),
   last_seen_at  timestamptz NOT NULL DEFAULT now(),
-  expires_at    timestamptz NOT NULL                                      -- БП-11
+  expires_at    timestamptz NOT NULL                                      -- БП-11: last_seen_at + 30 мин
 );
+CREATE INDEX admin_session_expires_idx ON admin_session (expires_at);   -- очистка/проверка истёкших сессий
 
 CREATE TABLE guest_event (
   id           bigserial PRIMARY KEY,

@@ -1,4 +1,4 @@
-"""Проверка миграции T-001: `alembic upgrade head` создаёт таблицы чтения.
+"""Проверка миграций: `alembic upgrade head` создаёт все таблицы MVP.
 
 Тесты API строят схему из моделей, поэтому миграция проверяется отдельно:
 создаётся временная база, применяется `upgrade head`, затем `downgrade base`.
@@ -26,6 +26,8 @@ EXPECTED_TABLES = {
     "excursion_date",
     "photo",
     "review",
+    "admin_user",
+    "admin_session",
 }
 
 
