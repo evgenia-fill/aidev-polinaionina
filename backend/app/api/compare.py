@@ -74,8 +74,19 @@ def get_compare(ids: str, session: SessionDep, now: NowDep) -> dict[str, object]
             )
             continue
 
+        future_dates = [starts_at for starts_at in card.dates if starts_at > now]
+        if not future_dates:
+            removed.append(
+                {
+                    "id": excursion_id,
+                    "reason": "no_future_date",
+                    "message": _REMOVED_MESSAGE,
+                }
+            )
+            continue
+
         rating_value = median_score(card.review_scores)
-        nearest = min(starts_at for starts_at in card.dates if starts_at > now)
+        nearest = min(future_dates)
         place_names = [cast(str, place["name"]) for place in card.places]
 
         items.append(

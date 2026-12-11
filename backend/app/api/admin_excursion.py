@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,7 @@ from app.core.errors import (
     NotFoundError,
     PublicationBlockedError,
 )
+from app.core.storage import PhotoValidationError, save_excursion_photo
 from app.db.models import AdminUser, Excursion
 from app.db.repositories import admin_excursion as repository
 from app.db.repositories import audit as audit_repository
@@ -104,14 +105,10 @@ class AdminExcursionListOut(BaseModel):
     items: list[AdminExcursionItemOut]
 
 
-class PhotoIn(BaseModel):
-    url: str
-    alt: str | None = None
-
-
 class PhotoOut(BaseModel):
     id: int
     url: str
+    alt: str | None = None
 
 
 # --- Вспомогательные проверки -----------------------------------------------
@@ -334,14 +331,18 @@ def unpublish_excursion(
     status_code=status.HTTP_201_CREATED,
 )
 def add_photo(
-    excursion_id: int, body: PhotoIn, session: SessionDep, admin: AdminDep
+    excursion_id: int,
+    session: SessionDep,
+    admin: AdminDep,
+    file: Annotated[UploadFile, File()],
+    alt: Annotated[str | None, Form()] = None,
 ) -> PhotoOut:
     excursion = _require_excursion(session, excursion_id)
-    url = body.url.strip()
-    if not url:
-        raise DomainValidationError([FieldError("url", GENERIC_MESSAGE)])
-    photo = repository.add_photo(
-        session, excursion.id, url=url, alt=body.alt
-    )
+    content = file.file.read()
+    try:
+        url = save_excursion_photo(excursion.id, content, file.content_type)
+    except PhotoValidationError as exc:
+        raise DomainValidationError([FieldError("file", str(exc))]) from exc
+    photo = repository.add_photo(session, excursion.id, url=url, alt=alt)
     _audit(session, admin, "add_photo", excursion.id)
-    return PhotoOut(id=photo.id, url=photo.url)
+    return PhotoOut(id=photo.id, url=photo.url, alt=photo.alt)

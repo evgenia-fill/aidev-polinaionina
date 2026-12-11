@@ -16,11 +16,13 @@ export function Field({
   htmlFor?: string;
 }) {
   return (
-    <label className="field" htmlFor={htmlFor}>
-      <span className="field__label">{label}</span>
+    <div className="field">
+      <label className="field__label" htmlFor={htmlFor}>
+        {label}
+      </label>
       {children}
       {error ? <span className="field__error">{error}</span> : null}
-    </label>
+    </div>
   );
 }
 

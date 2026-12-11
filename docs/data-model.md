@@ -66,7 +66,7 @@ erDiagram
   PHOTO {
     int id PK
     int excursion_id FK
-    string url
+    string url "относительный путь /uploads/... или URL Object Storage"
     string alt "может быть пустым"
     int position
   }
@@ -135,7 +135,7 @@ erDiagram
 | Таблица сравнения | **нет** | экран, собирается из ответа `GET /excursions/compare` |
 | Карточка | **нет** | экран, собирается из ответа `GET /excursions/{id}` |
 | Заглушка | **нет** | элемент интерфейса при ошибке фото (ФТ-14) |
-| Фотография | да | `PHOTO.url` в Object Storage, метаданные в БД |
+| Фотография | да | `PHOTO.url`: в MVP — относительный путь к локально сохранённому файлу, в production может быть URL Object Storage; метаданные в БД |
 | Журнал событий | да | `GUEST_EVENT`, без персональных данных (БП-13) |
 | Журнал действий администратора | да | `ADMIN_AUDIT`, append-only (ФТ-30) |
 | Гость | **нет** | аккаунтов гостя нет (`spec.md` §6) |

@@ -6,8 +6,10 @@
 Ожидания — `docs/api.md` §9, ФТ-30.
 """
 
+import base64
 import re
 from datetime import UTC, datetime
+from io import BytesIO
 
 from app.core.clock import get_now
 from app.db.session import get_session
@@ -18,6 +20,11 @@ FIXED_NOW = datetime(2026, 11, 27, 5, 0, tzinfo=UTC)
 EMAIL = "admin@excursions-demo.ru"
 PASSWORD = "SecurePass123!"
 SECTION = "Что включено и что оплачивается отдельно"
+
+# 1×1 px PNG.
+PHOTO_BYTES = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
 
 
 def _client(db_session) -> TestClient:
@@ -59,7 +66,8 @@ def _published_excursion(client: TestClient, geo: dict[str, int]) -> int:
     ).json()
     client.post(
         f"/api/v1/admin/excursions/{created['id']}/photos",
-        json={"url": "https://storage.example/excursions/1/cover.jpg"},
+        data={"alt": "Озеро Шарташ"},
+        files={"file": ("cover.png", BytesIO(PHOTO_BYTES), "image/png")},
     )
     client.post(f"/api/v1/admin/excursions/{created['id']}/publish")
     return int(created["id"])

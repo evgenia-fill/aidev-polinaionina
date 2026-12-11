@@ -98,8 +98,50 @@ def test_list_agencies_requires_session(db_session):
     assert resp.json()["error"]["code"] == "unauthorized"
 
 
+def test_create_agency_invalid_phone(admin_user, db_session):
+    """TC-C05: телефон без цифр → 400."""
+    client = _admin_client(db_session, admin_user)
+    resp = client.post(
+        "/api/v1/admin/agencies", json={"name": "Тест", "phone": "g g"}
+    )
+
+    assert resp.status_code == 400
+    assert any(
+        f["field"] == "phone" and f["message"] == "Неверный формат телефона"
+        for f in resp.json()["error"]["fields"]
+    )
+
+
+def test_create_agency_invalid_email(admin_user, db_session):
+    """TC-C06: email без @ → 400."""
+    client = _admin_client(db_session, admin_user)
+    resp = client.post(
+        "/api/v1/admin/agencies", json={"name": "Тест", "email": "g g"}
+    )
+
+    assert resp.status_code == 400
+    assert any(
+        f["field"] == "email" and f["message"] == "Неверный формат email"
+        for f in resp.json()["error"]["fields"]
+    )
+
+
+def test_create_agency_invalid_website(admin_user, db_session):
+    """TC-C07: сайт без http(s) → 400."""
+    client = _admin_client(db_session, admin_user)
+    resp = client.post(
+        "/api/v1/admin/agencies", json={"name": "Тест", "website": "g g"}
+    )
+
+    assert resp.status_code == 400
+    assert any(
+        f["field"] == "website" and f["message"] == "Неверный формат сайта"
+        for f in resp.json()["error"]["fields"]
+    )
+
+
 def test_patch_agency_partial(admin_user, db_session):
-    """TC-C05: PATCH частичными полями обновляет только переданное."""
+    """TC-C08: PATCH частичными полями обновляет только переданное."""
     client = _admin_client(db_session, admin_user)
     created = client.post(
         "/api/v1/admin/agencies",

@@ -155,7 +155,7 @@ GET /api/v1/excursions?place_id=1&date=2026-12-05&sort=price&page=1
       "duration_hours": 2,
       "rating": {"value": 4.5, "reviews_count": 24},
       "nearest_date": {"starts_at": "2026-12-05T10:00:00+05:00", "timezone": "Asia/Yekaterinburg"},
-      "photo_url": "https://storage.example/excursions/1/cover.jpg"
+      "photo_url": "/uploads/excursions/1/seed.png"
     }
   ]
 }
@@ -203,7 +203,7 @@ GET /api/v1/excursions?place_id=1&date=2026-12-05&sort=price&page=1
   "has_meal": false,
   "places": [{"id": 7, "name": "Озеро Шарташ", "position": 1}],
   "dates": [{"starts_at": "2026-12-05T10:00:00+05:00", "timezone": "Asia/Yekaterinburg"}],
-  "photos": [{"id": 10, "url": "https://storage.example/excursions/1/1.jpg", "alt": "Озеро Шарташ"}],
+  "photos": [{"id": 10, "url": "/uploads/excursions/1/seed.png", "alt": "Озеро Шарташ"}],
   "rating": {"value": 4.5, "reviews_count": 24},
   "reviews": {"demo": true, "items": [{"score": 5, "text": "Отличная прогулка", "created_at": "2026-11-01T12:00:00+05:00"}]}
 }
@@ -359,14 +359,20 @@ Cookie: tropa_session=...
 `POST /admin/excursions/{id}/unpublish`:
 - Статус → `draft`; экскурсия исчезает из поиска, данные и отзывы сохраняются (ФТ-27).
 
-`POST /admin/excursions/{id}/photos` — `multipart/form-data`, поле `file`:
+`POST /admin/excursions/{id}/photos` — `multipart/form-data`, поля `file` и `alt`:
 - Допустимо: JPEG, PNG, WebP, до 10 МБ, до 10 фото на экскурсию.
-- Ответ: `{"id": 10, "url": "https://storage.example/excursions/1/1.jpg"}`.
+- Файл сохраняется в локальный каталог `uploads/excursions/<id>/<uuid>.<ext>`
+  и отдаётся как статика по `/uploads/excursions/<id>/<uuid>.<ext>`.
+- Ответ: `{"id": 10, "url": "/uploads/excursions/1/1.png", "alt": "Озеро Шарташ"}`.
 - Ошибка формата или размера → 400.
+
+Статические файлы фото раздаются через `StaticFiles` по префиксу `/uploads`.
+В production за этот путь может отвечать Object Storage, но для URL фото
+с точки зрения API и фронта изменений нет.
 
 ## 8. Администратор: агентства и справочник
 
-- Агентство: `name` обязателен, хотя бы один из `phone`, `email`, `website` (ФТ-23, БП-9). Нет контакта → 400 «Укажите хотя бы один контакт».
+- Агентство: `name` обязателен, хотя бы один из `phone`, `email`, `website` (ФТ-23, БП-9). Нет контакта → 400 «Укажите хотя бы один контакт». Неверный формат телефона, email или сайта → 400 с полем `phone`/`email`/`website`.
 - Город: `name`, `country_id`, `timezone` (IANA, например `Asia/Yekaterinburg`). Нет пояса → 400 «Укажите часовой пояс города» (ФТ-24).
 - Место: `name`, `city_id`. Порядок мест в экскурсии задаётся `place_ids` (ФТ-13).
 - Удаления нет: `DELETE` не реализуется (`spec.md` §6).

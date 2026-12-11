@@ -44,16 +44,26 @@ export class ApiError extends Error {
 
 interface RequestOptions {
   method?: string;
-  body?: unknown;
+  body?: unknown | FormData;
   signal?: AbortSignal;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const isFormData = options.body instanceof FormData;
   const response = await fetch(`${BASE}${path}`, {
     method: options.method ?? "GET",
     credentials: "include",
-    headers: options.body === undefined ? {} : { "Content-Type": "application/json" },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    headers:
+      options.body === undefined || isFormData
+        ? {}
+        : { "Content-Type": "application/json" },
+    body: (
+      options.body === undefined
+        ? undefined
+        : isFormData
+          ? options.body
+          : JSON.stringify(options.body)
+    ) as BodyInit | undefined,
     signal: options.signal,
   });
 
@@ -148,11 +158,17 @@ export const api = {
     request<{ status: string }>(`/admin/excursions/${id}/publish`, { method: "POST" }),
   unpublishExcursion: (id: number) =>
     request<{ status: string }>(`/admin/excursions/${id}/unpublish`, { method: "POST" }),
-  addPhoto: (id: number, url: string, alt?: string) =>
-    request<{ id: number; url: string }>(`/admin/excursions/${id}/photos`, {
-      method: "POST",
-      body: { url, alt: alt ?? null },
-    }),
+  addPhoto: (id: number, file: File, alt?: string) => {
+    const body = new FormData();
+    body.append("file", file);
+    if (alt) {
+      body.append("alt", alt);
+    }
+    return request<{ id: number; url: string; alt: string | null }>(
+      `/admin/excursions/${id}/photos`,
+      { method: "POST", body },
+    );
+  },
 
   adminAgencies: () => request<{ items: Agency[] }>("/admin/agencies"),
   createAgency: (body: unknown) =>

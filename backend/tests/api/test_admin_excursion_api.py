@@ -7,8 +7,10 @@
 (ФТ-25, ФТ-26, ФТ-27, ФТ-28).
 """
 
+import base64
 import re
 from datetime import UTC, datetime
+from io import BytesIO
 
 from app.core.clock import get_now
 from app.db.session import get_session
@@ -66,20 +68,18 @@ def _create(client: TestClient, geo: dict[str, int], **overrides: object) -> dic
     return resp.json()
 
 
-def _add_photo(client: TestClient, excursion_id: int) -> dict:
-    """Добавить фото.
+# 1×1 px PNG.
+PHOTO_BYTES = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+)
 
-    Примечание к красному коммиту: транспорт переведён с `multipart/form-data`
-    на JSON с mock-URL, потому что `python-multipart` не входит в зависимости
-    проекта, а его добавление требует ADR. `tasks/T-008.md` §4 прямо допускает
-    сохранение mock/seed-URL фото (реальный Object Storage — за рамками MVP).
-    """
+
+def _add_photo(client: TestClient, excursion_id: int) -> dict:
+    """Добавить фото через multipart/form-data."""
     resp = client.post(
         f"/api/v1/admin/excursions/{excursion_id}/photos",
-        json={
-            "url": "https://storage.example/excursions/1/cover.jpg",
-            "alt": "Озеро Шарташ",
-        },
+        data={"alt": "Озеро Шарташ"},
+        files={"file": ("cover.png", BytesIO(PHOTO_BYTES), "image/png")},
     )
     assert resp.status_code == 201, resp.text
     return resp.json()

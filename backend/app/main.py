@@ -9,6 +9,7 @@ import logging
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.api import admin_audit as admin_audit_api
 from app.api import admin_catalog as admin_catalog_api
@@ -18,6 +19,7 @@ from app.api import compare as compare_api
 from app.api import events as events_api
 from app.api import excursion as excursion_api
 from app.api import search as search_api
+from app.core.config import get_settings
 from app.core.errors import (
     GENERIC_MESSAGE,
     INTERNAL_MESSAGE,
@@ -45,6 +47,14 @@ ROUTERS: tuple[APIRouter, ...] = (
 def create_app() -> FastAPI:
     """Собрать приложение."""
     app = FastAPI(title="Тропа API", version="0.1.0")
+
+    settings = get_settings()
+    settings.uploads_dir.mkdir(parents=True, exist_ok=True)
+    app.mount(
+        settings.uploads_base_url,
+        StaticFiles(directory=settings.uploads_dir),
+        name="uploads",
+    )
 
     for router in ROUTERS:
         app.include_router(router, prefix=API_PREFIX)

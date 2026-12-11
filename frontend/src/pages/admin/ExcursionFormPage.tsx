@@ -29,7 +29,7 @@ export default function ExcursionFormPage() {
   const [placeIds, setPlaceIds] = useState<number[]>([]);
   const [dates, setDates] = useState<string[]>([]);
   const [dateInput, setDateInput] = useState("");
-  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photosCount, setPhotosCount] = useState(0);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -132,13 +132,13 @@ export default function ExcursionFormPage() {
   }
 
   async function addPhoto() {
-    if (!savedId || !photoUrl) {
+    if (!savedId || !photoFile) {
       return;
     }
     try {
-      await api.addPhoto(savedId, photoUrl);
+      await api.addPhoto(savedId, photoFile);
       setPhotosCount((value) => value + 1);
-      setPhotoUrl("");
+      setPhotoFile(null);
     } catch (error) {
       applyError(error);
     }
@@ -263,14 +263,19 @@ export default function ExcursionFormPage() {
       <p className="small muted">Загружено фото: {photosCount}</p>
       {savedId ? (
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-          <Field label="URL фото">
-            <TextInput value={photoUrl} onChange={setPhotoUrl} placeholder="https://…" />
+          <Field label="Фото">
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
+            />
           </Field>
           <button
             type="button"
             className="btn btn--secondary"
             style={{ marginBottom: 12 }}
             onClick={addPhoto}
+            disabled={!photoFile}
           >
             Добавить фото
           </button>
