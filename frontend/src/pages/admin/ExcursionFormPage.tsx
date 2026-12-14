@@ -30,7 +30,8 @@ export default function ExcursionFormPage() {
   const [dates, setDates] = useState<string[]>([]);
   const [dateInput, setDateInput] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photosCount, setPhotosCount] = useState(0);
+  const [photos, setPhotos] = useState<{ id: number; url: string; alt: string | null }[]>([]);
+  const [fileInputKey, setFileInputKey] = useState(0);
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [blockers, setBlockers] = useState<string[]>([]);
@@ -53,12 +54,14 @@ export default function ExcursionFormPage() {
       .then((excursion) => {
         setAgencyId(String(excursion.agency_id));
         setTitle(excursion.title);
+        setDescription(excursion.description);
         setPrice(String(excursion.price_rub));
         setDuration(String(excursion.duration_hours));
         setHasMeal(excursion.has_meal);
         setPlaceIds(excursion.place_ids);
         setDates(excursion.dates.map((value) => value.slice(0, 16)));
         setSavedId(excursion.id);
+        setPhotos(excursion.photos);
       })
       .catch(() => undefined);
   }, [excursionId]);
@@ -136,9 +139,22 @@ export default function ExcursionFormPage() {
       return;
     }
     try {
-      await api.addPhoto(savedId, photoFile);
-      setPhotosCount((value) => value + 1);
+      const photo = await api.addPhoto(savedId, photoFile);
+      setPhotos((prev) => [...prev, photo]);
       setPhotoFile(null);
+      setFileInputKey((value) => value + 1);
+    } catch (error) {
+      applyError(error);
+    }
+  }
+
+  async function removePhoto(photoId: number) {
+    if (!savedId) {
+      return;
+    }
+    try {
+      await api.deletePhoto(savedId, photoId);
+      setPhotos((prev) => prev.filter((photo) => photo.id !== photoId));
     } catch (error) {
       applyError(error);
     }
@@ -260,11 +276,39 @@ export default function ExcursionFormPage() {
       </ul>
 
       <h2>Фото</h2>
-      <p className="small muted">Загружено фото: {photosCount}</p>
+      <p className="small muted">Загружено фото: {photos.length} из 10</p>
+      {photos.length >= 10 ? (
+        <div className="notice notice--warning" role="alert">
+          Достигнут лимит в 10 фото. Чтобы добавить другое, сначала удалите одно из загруженных.
+        </div>
+      ) : null}
+      {photos.length > 0 ? (
+        <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+          {photos.map((photo) => (
+            <div key={photo.id} className="card" style={{ padding: 12 }}>
+              <img
+                src={photo.url}
+                alt={photo.alt ?? title}
+                className="photo"
+                style={{ width: "100%", aspectRatio: "4 / 3" }}
+              />
+              <button
+                type="button"
+                className="btn btn--secondary"
+                style={{ marginTop: 12, width: "100%" }}
+                onClick={() => removePhoto(photo.id)}
+              >
+                Удалить
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {savedId ? (
         <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
           <Field label="Фото">
             <input
+              key={fileInputKey}
               type="file"
               accept="image/png,image/jpeg,image/webp"
               onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
@@ -275,7 +319,7 @@ export default function ExcursionFormPage() {
             className="btn btn--secondary"
             style={{ marginBottom: 12 }}
             onClick={addPhoto}
-            disabled={!photoFile}
+            disabled={!photoFile || photos.length >= 10}
           >
             Добавить фото
           </button>

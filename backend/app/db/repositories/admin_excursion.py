@@ -173,6 +173,15 @@ def photo_count(session: Session, excursion_id: int) -> int:
     )
 
 
+def photos_of(session: Session, excursion_id: int) -> list[Photo]:
+    rows = session.execute(
+        select(Photo)
+        .where(Photo.excursion_id == excursion_id)
+        .order_by(Photo.position)
+    ).scalars().all()
+    return list(rows)
+
+
 def add_photo(
     session: Session, excursion_id: int, *, url: str, alt: str | None
 ) -> Photo:
@@ -183,6 +192,15 @@ def add_photo(
     session.add(photo)
     session.flush()
     return photo
+
+
+def get_photo(session: Session, photo_id: int) -> Photo | None:
+    return session.get(Photo, photo_id)
+
+
+def delete_photo(session: Session, photo: Photo) -> None:
+    session.delete(photo)
+    session.flush()
 
 
 def city_ids_for_places(session: Session, place_ids: Sequence[int]) -> set[int]:

@@ -59,3 +59,22 @@ def save_excursion_photo(
         raise PhotoStorageError("Не удалось сохранить файл") from exc
 
     return f"{settings.uploads_base_url}/excursions/{excursion_id}/{filename}"
+
+
+def delete_excursion_photo(url: str) -> None:
+    """Удалить файл фото с диска, если он лежит внутри uploads_dir.
+
+    Внешние URL игнорируются. Ошибки доступа к файлу не поднимаются —
+    запись в БД всё равно удаляется вызывающим кодом.
+    """
+    settings = get_settings()
+    if not url.startswith(settings.uploads_base_url):
+        return
+    relative = url[len(settings.uploads_base_url) :].lstrip("/")
+    path = settings.uploads_dir / relative
+    if not path.resolve().is_relative_to(settings.uploads_dir.resolve()):
+        return
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        return

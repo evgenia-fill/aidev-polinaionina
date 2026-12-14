@@ -42,6 +42,43 @@ from sqlalchemy import text
 
 SECTION = "Что включено и что оплачивается отдельно"
 
+DESCRIPTION_TEMPLATES = [
+    (
+        "Прогулка познакомит вас с главными достопримечательностями и скрытыми уголками маршрута. "
+        "Гид расскажет об истории, архитектуре и современной жизни места."
+    ),
+    (
+        "Неспешная прогулка для тех, кто хочет увидеть город по-настоящему. "
+        "Маршрут проходит через парки, набережные и исторические кварталы."
+    ),
+    (
+        "Атмосферная экскурсия с остановками для фотографий и небольшими "
+        "рассказами о местных легендах. Подходит для семей с детьми и небольших компаний."
+    ),
+    (
+        "Познавательный маршрут, во время которого вы узнаете, как развивался "
+        "этот край и какие события сформировали его облик."
+    ),
+    (
+        "Лёгкая прогулка с комфортным темпом и живым рассказом гида. "
+        "В конце маршрута — время на вопросы и рекомендации по местам для самостоятельных прогулок."
+    ),
+]
+
+NOT_INCLUDED = [
+    "входные билеты в музеи и достопримечательности",
+    "транспорт до места начала экскурсии",
+    "питание и напитки в кафе",
+    "сувениры и личные покупки",
+    "дополнительные услуги по желанию",
+]
+
+
+def build_description(index: int) -> str:
+    base = DESCRIPTION_TEMPLATES[index % len(DESCRIPTION_TEMPLATES)]
+    not_included = NOT_INCLUDED[index % len(NOT_INCLUDED)]
+    return f"{base} {SECTION}: {not_included}."
+
 # 1×1 px PNG, демонстрационное фото.
 PLACEHOLDER_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
@@ -255,7 +292,7 @@ def main() -> int:
                 excursion = Excursion(
                     agency_id=agency.id,
                     title=title,
-                    description=f"Текст экскурсии. {SECTION}: входной билет не входит.",
+                    description=build_description(created),
                     price_rub=price_rub,
                     duration_hours=duration_hours,
                     has_meal=has_meal,

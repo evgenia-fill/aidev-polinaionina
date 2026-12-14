@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -23,7 +23,11 @@ from app.core.errors import (
     NotFoundError,
     PublicationBlockedError,
 )
-from app.core.storage import PhotoValidationError, save_excursion_photo
+from app.core.storage import (
+    PhotoValidationError,
+    delete_excursion_photo,
+    save_excursion_photo,
+)
 from app.db.models import AdminUser, Excursion
 from app.db.repositories import admin_excursion as repository
 from app.db.repositories import audit as audit_repository
@@ -74,16 +78,24 @@ class ExcursionPatch(BaseModel):
     dates: list[datetime] | None = None
 
 
+class PhotoOut(BaseModel):
+    id: int
+    url: str
+    alt: str | None = None
+
+
 class ExcursionOut(BaseModel):
     id: int
     title: str
     status: str
     agency_id: int
+    description: str
     price_rub: int
     duration_hours: int
     has_meal: bool
     place_ids: list[int]
     dates: list[str]
+    photos: list[PhotoOut]
 
 
 class AgencyRef(BaseModel):
@@ -103,12 +115,6 @@ class AdminExcursionItemOut(BaseModel):
 
 class AdminExcursionListOut(BaseModel):
     items: list[AdminExcursionItemOut]
-
-
-class PhotoOut(BaseModel):
-    id: int
-    url: str
-    alt: str | None = None
 
 
 # --- Вспомогательные проверки -----------------------------------------------
@@ -153,11 +159,16 @@ def _excursion_out(session: Session, excursion: Excursion) -> ExcursionOut:
         title=excursion.title,
         status=excursion.status,
         agency_id=excursion.agency_id,
+        description=excursion.description,
         price_rub=excursion.price_rub,
         duration_hours=excursion.duration_hours,
         has_meal=excursion.has_meal,
         place_ids=repository.place_ids_of(session, excursion.id),
         dates=[value.isoformat() for value in repository.dates_of(session, excursion.id)],
+        photos=[
+            PhotoOut(id=photo.id, url=photo.url, alt=photo.alt)
+            for photo in repository.photos_of(session, excursion.id)
+        ],
     )
 
 
@@ -325,6 +336,9 @@ def unpublish_excursion(
 # --- Фото -------------------------------------------------------------------
 
 
+MAX_PHOTOS = 10
+
+
 @router.post(
     "/excursions/{excursion_id}/photos",
     response_model=PhotoOut,
@@ -338,6 +352,10 @@ def add_photo(
     alt: Annotated[str | None, Form()] = None,
 ) -> PhotoOut:
     excursion = _require_excursion(session, excursion_id)
+    if repository.photo_count(session, excursion.id) >= MAX_PHOTOS:
+        raise DomainValidationError(
+            [FieldError("file", f"Можно загрузить не более {MAX_PHOTOS} фото")]
+        )
     content = file.file.read()
     try:
         url = save_excursion_photo(excursion.id, content, file.content_type)
@@ -346,3 +364,23 @@ def add_photo(
     photo = repository.add_photo(session, excursion.id, url=url, alt=alt)
     _audit(session, admin, "add_photo", excursion.id)
     return PhotoOut(id=photo.id, url=photo.url, alt=photo.alt)
+
+
+@router.delete(
+    "/excursions/{excursion_id}/photos/{photo_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_photo(
+    excursion_id: int,
+    photo_id: int,
+    session: SessionDep,
+    admin: AdminDep,
+) -> Response:
+    excursion = _require_excursion(session, excursion_id)
+    photo = repository.get_photo(session, photo_id)
+    if photo is None or photo.excursion_id != excursion.id:
+        raise NotFoundError()
+    delete_excursion_photo(photo.url)
+    repository.delete_photo(session, photo)
+    _audit(session, admin, "delete_photo", excursion.id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

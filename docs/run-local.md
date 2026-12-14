@@ -153,3 +153,7 @@ curl -b cookies.txt http://127.0.0.1:8000/api/v1/admin/audit
 - HTTPS/TLS (НФТ-1) проверяется только на стенде, не локально.
 - Порт PostgreSQL фактически `5434`, а не `5433` из `docker-compose.yml`.
 - Порт frontend dev-сервера может отличаться от `5173`; точный URL смотрите в выводе `npm run dev`.
+
+# Тесты
+npx playwright test
+npm test

@@ -180,23 +180,52 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
 }
 
 export function Lightbox({
-  url,
-  alt,
+  photos,
+  index,
   onClose,
+  onPrev,
+  onNext,
 }: {
-  url: string;
-  alt: string;
+  photos: { url: string; alt: string | null }[];
+  index: number;
   onClose: () => void;
+  onPrev: () => void;
+  onNext: () => void;
 }) {
+  const photo = photos[index];
   return (
     <div
       className="lightbox"
       role="dialog"
       aria-modal="true"
-      aria-label={alt}
+      aria-label={photo.alt ?? "Фото"}
       onClick={onClose}
     >
-      <img src={url} alt={alt} />
+      <button
+        type="button"
+        className="lightbox__arrow"
+        aria-label="Предыдущее фото"
+        disabled={index <= 0}
+        onClick={(event) => {
+          event.stopPropagation();
+          onPrev();
+        }}
+      >
+        ‹
+      </button>
+      <img src={photo.url} alt={photo.alt ?? ""} />
+      <button
+        type="button"
+        className="lightbox__arrow"
+        aria-label="Следующее фото"
+        disabled={index >= photos.length - 1}
+        onClick={(event) => {
+          event.stopPropagation();
+          onNext();
+        }}
+      >
+        ›
+      </button>
     </div>
   );
 }

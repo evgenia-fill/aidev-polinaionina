@@ -113,11 +113,13 @@ export interface AdminExcursion {
   title: string;
   status: string;
   agency_id: number;
+  description: string;
   price_rub: number;
   duration_hours: number;
   has_meal: boolean;
   place_ids: number[];
   dates: string[];
+  photos: { id: number; url: string; alt: string | null }[];
 }
 
 export interface AdminExcursionItem {

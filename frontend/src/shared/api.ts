@@ -169,6 +169,8 @@ export const api = {
       { method: "POST", body },
     );
   },
+  deletePhoto: (excursionId: number, photoId: number) =>
+    request<void>(`/admin/excursions/${excursionId}/photos/${photoId}`, { method: "DELETE" }),
 
   adminAgencies: () => request<{ items: Agency[] }>("/admin/agencies"),
   createAgency: (body: unknown) =>

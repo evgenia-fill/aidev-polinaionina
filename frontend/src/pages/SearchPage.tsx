@@ -44,7 +44,7 @@ function validatePrice(value: string): string | undefined {
   return undefined;
 }
 
-function ExcursionCard({ item, onAdd }: { item: ExcursionItem; onAdd: (id: number) => void }) {
+function ExcursionCard({ item, onAdd, searchParams }: { item: ExcursionItem; onAdd: (id: number) => void; searchParams: URLSearchParams }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const compared = isCompared(item.id);
 
@@ -63,7 +63,7 @@ function ExcursionCard({ item, onAdd }: { item: ExcursionItem; onAdd: (id: numbe
         </div>
       )}
       <h2 style={{ marginTop: 12 }}>
-        <Link to={`/excursions/${item.id}`}>{item.title}</Link>
+        <Link to={`/excursions/${item.id}?${searchParams.toString()}`}>{item.title}</Link>
       </h2>
       <p className="small muted" style={{ margin: 0 }}>
         {item.agency.name}
@@ -310,7 +310,7 @@ export default function SearchPage() {
           <h2>Найдено {total} экскурсий</h2>
           <div className="grid">
             {items.map((item) => (
-              <ExcursionCard key={item.id} item={item} onAdd={handleAdd} />
+              <ExcursionCard key={item.id} item={item} onAdd={handleAdd} searchParams={searchParams} />
             ))}
           </div>
 

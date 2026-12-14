@@ -238,6 +238,55 @@ def test_dates_saved_utc_shown_local(admin_user, db_session, geo):
     assert body["dates"][0]["timezone"] == "Asia/Yekaterinburg"
 
 
+# --- Чтение одной экскурсии -------------------------------------------------
+
+
+def test_get_excursion_includes_description_and_photos(admin_user, db_session, geo):
+    """TC-E13: GET /admin/excursions/{id} возвращает описание и фото."""
+    client = _admin_client(db_session, admin_user)
+    created = _create(client, geo)
+    photo = _add_photo(client, created["id"])
+
+    resp = client.get(f"/api/v1/admin/excursions/{created['id']}")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["description"] == f"Текст экскурсии. {SECTION}: входной билет не входит."
+    assert body["photos"] == [{"id": photo["id"], "url": photo["url"], "alt": photo["alt"]}]
+
+
+def test_delete_photo_removes_it(admin_user, db_session, geo):
+    """TC-E14: DELETE /admin/excursions/{id}/photos/{photo_id} удаляет фото."""
+    client = _admin_client(db_session, admin_user)
+    created = _create(client, geo)
+    photo = _add_photo(client, created["id"])
+
+    resp = client.delete(f"/api/v1/admin/excursions/{created['id']}/photos/{photo['id']}")
+    assert resp.status_code == 204
+
+    detail = client.get(f"/api/v1/admin/excursions/{created['id']}")
+    assert detail.json()["photos"] == []
+
+
+def test_add_photo_limit_10(admin_user, db_session, geo):
+    """TC-E15: нельзя добавить более 10 фото к одной экскурсии."""
+    client = _admin_client(db_session, admin_user)
+    created = _create(client, geo)
+
+    for _ in range(10):
+        _add_photo(client, created["id"])
+
+    resp = client.post(
+        f"/api/v1/admin/excursions/{created['id']}/photos",
+        data={"alt": "лишнее"},
+        files={"file": ("cover.png", BytesIO(PHOTO_BYTES), "image/png")},
+    )
+    assert resp.status_code == 400
+    assert any(
+        f["message"] == "Можно загрузить не более 10 фото"
+        for f in resp.json()["error"]["fields"]
+    )
+
+
 # --- Список и защита --------------------------------------------------------
 
 

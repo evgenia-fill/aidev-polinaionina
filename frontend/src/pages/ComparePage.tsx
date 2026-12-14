@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import { clearCompare, removeFromCompare, useCompareIds } from "../features/comparison/store";
 import { api } from "../shared/api";
@@ -9,6 +9,8 @@ import { EmptyState, ErrorState, Header } from "../shared/ui";
 
 export default function ComparePage() {
   const compareIds = useCompareIds();
+  const [searchParams] = useSearchParams();
+  const backSearch = searchParams.toString() ? `/?${searchParams.toString()}` : "/";
   const [removedNotice, setRemovedNotice] = useState(false);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function ComparePage() {
     <div className="page">
       <Header compareCount={compareIds.length} />
       <p className="small">
-        <Link to="/">К поиску</Link>
+        <Link to={backSearch}>К поиску</Link>
       </p>
       <h1>Сравнение экскурсий</h1>
 
@@ -42,7 +44,7 @@ export default function ComparePage() {
       ) : null}
 
       {compareIds.length < 2 ? (
-        <EmptyState message="Добавьте ещё хотя бы одну экскурсию" actionLabel="К поиску" onAction={() => window.history.back()} />
+        <EmptyState message="Добавьте ещё хотя бы одну экскурсию" actionLabel="К поиску" onAction={() => window.location.href = backSearch} />
       ) : state.status === "loading" ? (
         <div className="card">
           <div className="skeleton" style={{ height: 200 }} />
@@ -117,7 +119,7 @@ export default function ComparePage() {
                         >
                           Убрать
                         </button>
-                        <Link className="btn btn--secondary" to={`/excursions/${item.id}`}>
+                        <Link className="btn btn--secondary" to={`/excursions/${item.id}?${searchParams.toString()}`}>
                           Открыть карточку
                         </Link>
                       </div>

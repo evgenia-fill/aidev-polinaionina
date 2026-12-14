@@ -51,6 +51,7 @@
 | `POST /admin/excursions/{id}/publish` | ФТ-25 | статус `published` | 401, 404, 409 |
 | `POST /admin/excursions/{id}/unpublish` | ФТ-27 | статус `draft` | 401, 404 |
 | `POST /admin/excursions/{id}/photos` | ФТ-14, ФТ-25 | `{id, url}` загруженного фото | 400, 401, 404 |
+| `DELETE /admin/excursions/{excursion_id}/photos/{photo_id}` | ФТ-25 | 204 | 401, 404 |
 | `GET /admin/agencies` | ФТ-23 | агентства | 401 |
 | `POST /admin/agencies` | ФТ-23 | созданное агентство | 400, 401 |
 | `PATCH /admin/agencies/{id}` | ФТ-23 | обновлённое агентство | 400, 401, 404 |
@@ -321,13 +322,30 @@ Cookie: tropa_session=...
 ## 7. Администратор: экскурсии
 
 > **Дополнение (ДЗ 10, часть 2).** Добавлен `GET /admin/excursions/{id}` — чтение одной
-> экскурсии для формы администратора (без него форма редактирования не может
-> загрузить описание, места и даты: `GET /admin/excursions` отдаёт только список).
-> Требует подтверждения архитектора и владельца как изменение контракта.
+> экскурсии для формы администратора. В ответ добавлены `description` и `photos`,
+> чтобы форма редактирования могла показать уже заполненное описание и загруженные
+> фотографии.
 
-`GET /admin/excursions/{id}` — `200` с телом как у `POST /admin/excursions` (поля
-`id`, `title`, `status`, `agency_id`, `price_rub`, `duration_hours`, `has_meal`,
-`place_ids`, `dates`); неизвестный `id` → `404 not_found`.
+`GET /admin/excursions/{id}` — `200` с телом как у `POST /admin/excursions` плюс
+`description` и `photos`:
+
+```json
+{
+  "id": 1,
+  "title": "Прогулка вокруг Шарташа",
+  "status": "published",
+  "agency_id": 1,
+  "description": "... Что включено и что оплачивается отдельно: ...",
+  "price_rub": 1500,
+  "duration_hours": 2,
+  "has_meal": false,
+  "place_ids": [7],
+  "dates": ["2026-12-05T05:00:00Z"],
+  "photos": [{"id": 10, "url": "/uploads/excursions/1/seed.png", "alt": "Прогулка вокруг Шарташа"}]
+}
+```
+
+Неизвестный `id` → `404 not_found`.
 
 `POST /admin/excursions` и `PATCH /admin/excursions/{id}`:
 
@@ -365,6 +383,11 @@ Cookie: tropa_session=...
   и отдаётся как статика по `/uploads/excursions/<id>/<uuid>.<ext>`.
 - Ответ: `{"id": 10, "url": "/uploads/excursions/1/1.png", "alt": "Озеро Шарташ"}`.
 - Ошибка формата или размера → 400.
+
+`DELETE /admin/excursions/{excursion_id}/photos/{photo_id}` — удаляет фото экскурсии:
+- Удаляет запись из БД и файл с диска.
+- Несуществующее фото или фото другой экскурсии → `404 not_found`.
+- Ответ: `204`.
 
 Статические файлы фото раздаются через `StaticFiles` по префиксу `/uploads`.
 В production за этот путь может отвечать Object Storage, но для URL фото

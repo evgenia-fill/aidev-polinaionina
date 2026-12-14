@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { addToCompare, isCompared, useCompareIds } from "../features/comparison/store";
 import { api, ApiError } from "../shared/api";
@@ -58,7 +58,7 @@ function ContactLinks({ contacts, excursionId }: { contacts: Contacts; excursion
 
 function PhotoGallery({ card }: { card: ExcursionCard }) {
   const [failed, setFailed] = useState<Record<number, boolean>>({});
-  const [openUrl, setOpenUrl] = useState<string | null>(null);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   if (card.photos.length === 0) {
     return (
@@ -68,32 +68,57 @@ function PhotoGallery({ card }: { card: ExcursionCard }) {
     );
   }
 
-  return (
-    <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(140px, 1fr))" }}>
-      {card.photos.map((photo) => (
-        <div key={photo.id}>
-          {failed[photo.id] ? (
-            <div className="photo-fallback" role="img" aria-label="Фото недоступно">
-              <span>Фото недоступно</span>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setOpenUrl(photo.url)}
-              style={{ padding: 0, border: "none", background: "none", cursor: "zoom-in" }}
-            >
-              <img
-                className="photo"
-                src={photo.url}
-                alt={photo.alt ?? card.title}
-                onError={() => setFailed((prev) => ({ ...prev, [photo.id]: true }))}
-              />
-            </button>
-          )}
+  const [hero, ...thumbs] = card.photos;
+
+  function renderPhoto(photo: typeof card.photos[0], index: number, className: string) {
+    if (failed[photo.id]) {
+      return (
+        <div className="photo-fallback" role="img" aria-label="Фото недоступно">
+          <span>Фото недоступно</span>
         </div>
-      ))}
-      {openUrl ? (
-        <Lightbox url={openUrl} alt={card.title} onClose={() => setOpenUrl(null)} />
+      );
+    }
+    return (
+      <button
+        type="button"
+        onClick={() => setOpenIndex(index)}
+        style={{ padding: 0, border: "none", background: "none", cursor: "zoom-in", width: "100%" }}
+      >
+        <img
+          className={className}
+          src={photo.url}
+          alt={photo.alt ?? card.title}
+          onError={() => setFailed((prev) => ({ ...prev, [photo.id]: true }))}
+        />
+      </button>
+    );
+  }
+
+  return (
+    <div>
+      <div className="card" style={{ padding: 0, overflow: "hidden", marginBottom: 12 }}>
+        {renderPhoto(hero, 0, "photo")}
+      </div>
+      {thumbs.length > 0 ? (
+        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }}>
+          {thumbs.map((photo, index) => (
+            <div key={photo.id}>
+              {renderPhoto(photo, index + 1, "photo")}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <p className="small muted" style={{ marginTop: 8 }}>
+        Фото {card.photos.length} из 10
+      </p>
+      {openIndex !== null ? (
+        <Lightbox
+          photos={card.photos.map((photo) => ({ url: photo.url, alt: photo.alt ?? card.title }))}
+          index={openIndex}
+          onClose={() => setOpenIndex(null)}
+          onPrev={() => setOpenIndex((value) => Math.max(0, (value ?? 0) - 1))}
+          onNext={() => setOpenIndex((value) => Math.min(card.photos.length - 1, (value ?? 0) + 1))}
+        />
       ) : null}
     </div>
   );
@@ -102,9 +127,11 @@ function PhotoGallery({ card }: { card: ExcursionCard }) {
 export default function ExcursionPage() {
   const { id } = useParams();
   const excursionId = Number(id);
+  const [searchParams] = useSearchParams();
   const compareIds = useCompareIds();
   const compared = isCompared(excursionId);
   const [unavailable, setUnavailable] = useState(false);
+  const backSearch = searchParams.toString() ? `/?${searchParams.toString()}` : "/";
 
   const { state, reload } = useAsync(() => api.excursion(excursionId), String(excursionId));
 
@@ -130,7 +157,7 @@ export default function ExcursionPage() {
     return (
       <div className="page">
         <Header compareCount={compareIds.length} />
-        <EmptyState message="Экскурсия недоступна" actionLabel="К поиску" onAction={() => window.history.back()} />
+        <EmptyState message="Экскурсия недоступна" actionLabel="К поиску" onAction={() => window.location.href = backSearch} />
       </div>
     );
   }
@@ -164,7 +191,7 @@ export default function ExcursionPage() {
       <Header compareCount={compareIds.length} />
 
       <p className="small">
-        <Link to="/">К поиску</Link>
+        <Link to={backSearch}>К поиску</Link>
       </p>
 
       <h1>{card.title}</h1>
@@ -174,9 +201,6 @@ export default function ExcursionPage() {
 
       <section style={{ margin: "16px 0" }}>
         <PhotoGallery card={card} />
-        <p className="small muted" style={{ marginTop: 8 }}>
-          Демонстрационное фото
-        </p>
       </section>
 
       <section className="card" style={{ marginBottom: 16 }}>

@@ -363,12 +363,48 @@ table.compare th {
   border-radius: var(--radius-card);
 }
 
+.lightbox__arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--brand-pine);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.lightbox__arrow:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.lightbox__arrow:first-of-type {
+  left: var(--space-4);
+}
+
+.lightbox__arrow:last-of-type {
+  right: var(--space-4);
+}
+
 /* Admin ------------------------------------------------------------------- */
 .admin-tabs {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
   margin-bottom: var(--space-4);
+}
+
+.admin-tabs .btn--secondary:hover:not(:disabled) {
+  background: var(--brand-pine-deep);
+  color: #fff;
+  border-color: var(--brand-pine-deep);
 }
 
 .status {
