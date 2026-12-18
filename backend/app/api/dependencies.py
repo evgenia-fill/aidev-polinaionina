@@ -37,3 +37,6 @@ def require_admin(
     if admin_session is None:
         raise UnauthorizedError()
     return admin_session.admin_user
+
+
+AdminDep = Annotated[AdminUser, Depends(require_admin)]

@@ -1,0 +1,28 @@
+/* Токены дизайна — docs/design.md §1.3–1.5. Цветов вне этого списка нет. */
+:root {
+  --brand-pine: #14524b;
+  --brand-pine-deep: #0e3b36;
+  --brand-amber: #c2410c;
+  --brand-amber-soft: #fbe9dc;
+  --surface-sand: #f6f2ea;
+  --surface-card: #ffffff;
+  --border-sand: #e3dcce;
+  --text-main: #1b2a26;
+  --text-muted: #5b6a65;
+  --state-error: #b3261e;
+  --state-warning: #8a5a00;
+  --state-success: #2e6b34;
+  --focus-ring: #c2410c;
+
+  --radius-card: 16px;
+  --radius-field: 10px;
+  --radius-chip: 999px;
+  --shadow-card: 0 2px 8px rgba(20, 82, 75, 0.08);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+}

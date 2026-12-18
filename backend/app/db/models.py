@@ -8,6 +8,7 @@ from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -195,3 +197,44 @@ class AdminSession(Base):
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     admin_user: Mapped[AdminUser] = relationship("AdminUser")
+
+
+class GuestEvent(Base):
+    """Журнал событий гостя (ФТ-33). Только добавление, без персональных данных."""
+
+    __tablename__ = "guest_event"
+    __table_args__ = (
+        CheckConstraint(
+            "type IN ('card_open','contact_click','compare_open')",
+            name="guest_event_type_known",
+        ),
+        Index("guest_event_created_idx", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    excursion_id: Mapped[int | None] = mapped_column(
+        ForeignKey("excursion.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class AdminAudit(Base):
+    """Журнал действий администратора (ФТ-30). Только добавление."""
+
+    __tablename__ = "admin_audit"
+    __table_args__ = (Index("admin_audit_created_idx", "created_at"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    admin_user_id: Mapped[int] = mapped_column(
+        ForeignKey("admin_user.id"), nullable=False
+    )
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_type: Mapped[str] = mapped_column(Text, nullable=False)
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    payload: Mapped[dict[str, object] | None] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )

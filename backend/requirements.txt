@@ -6,6 +6,7 @@ psycopg[binary]==3.2.3
 alembic==1.14.0
 argon2-cffi==23.1.0
 tzdata==2024.2
+python-multipart==0.0.20
 
 # Тесты и качество кода
 pytest==8.3.4

@@ -45,11 +45,13 @@
 | `GET /admin/session` | ФТ-29 | текущий администратор или 401 | 401 |
 | `DELETE /admin/session` | ФТ-29 | 204 | 401 |
 | `GET /admin/excursions` | ФТ-25, ФТ-27 | список со статусами и черновиками | 401 |
+| `GET /admin/excursions/{id}` | ФТ-25, ФТ-26, ФТ-28 | детали экскурсии для формы администратора | 401, 404 |
 | `POST /admin/excursions` | ФТ-25, ФТ-26, ФТ-28 | созданная экскурсия (черновик) | 400, 401 |
 | `PATCH /admin/excursions/{id}` | ФТ-25, ФТ-26, ФТ-28 | обновлённая экскурсия | 400, 401, 404 |
 | `POST /admin/excursions/{id}/publish` | ФТ-25 | статус `published` | 401, 404, 409 |
 | `POST /admin/excursions/{id}/unpublish` | ФТ-27 | статус `draft` | 401, 404 |
 | `POST /admin/excursions/{id}/photos` | ФТ-14, ФТ-25 | `{id, url}` загруженного фото | 400, 401, 404 |
+| `DELETE /admin/excursions/{excursion_id}/photos/{photo_id}` | ФТ-25 | 204 | 401, 404 |
 | `GET /admin/agencies` | ФТ-23 | агентства | 401 |
 | `POST /admin/agencies` | ФТ-23 | созданное агентство | 400, 401 |
 | `PATCH /admin/agencies/{id}` | ФТ-23 | обновлённое агентство | 400, 401, 404 |
@@ -154,7 +156,7 @@ GET /api/v1/excursions?place_id=1&date=2026-12-05&sort=price&page=1
       "duration_hours": 2,
       "rating": {"value": 4.5, "reviews_count": 24},
       "nearest_date": {"starts_at": "2026-12-05T10:00:00+05:00", "timezone": "Asia/Yekaterinburg"},
-      "photo_url": "https://storage.example/excursions/1/cover.jpg"
+      "photo_url": "/uploads/excursions/1/seed.png"
     }
   ]
 }
@@ -202,7 +204,7 @@ GET /api/v1/excursions?place_id=1&date=2026-12-05&sort=price&page=1
   "has_meal": false,
   "places": [{"id": 7, "name": "Озеро Шарташ", "position": 1}],
   "dates": [{"starts_at": "2026-12-05T10:00:00+05:00", "timezone": "Asia/Yekaterinburg"}],
-  "photos": [{"id": 10, "url": "https://storage.example/excursions/1/1.jpg", "alt": "Озеро Шарташ"}],
+  "photos": [{"id": 10, "url": "/uploads/excursions/1/seed.png", "alt": "Озеро Шарташ"}],
   "rating": {"value": 4.5, "reviews_count": 24},
   "reviews": {"demo": true, "items": [{"score": 5, "text": "Отличная прогулка", "created_at": "2026-11-01T12:00:00+05:00"}]}
 }
@@ -319,6 +321,32 @@ Cookie: tropa_session=...
 
 ## 7. Администратор: экскурсии
 
+> **Дополнение (ДЗ 10, часть 2).** Добавлен `GET /admin/excursions/{id}` — чтение одной
+> экскурсии для формы администратора. В ответ добавлены `description` и `photos`,
+> чтобы форма редактирования могла показать уже заполненное описание и загруженные
+> фотографии.
+
+`GET /admin/excursions/{id}` — `200` с телом как у `POST /admin/excursions` плюс
+`description` и `photos`:
+
+```json
+{
+  "id": 1,
+  "title": "Прогулка вокруг Шарташа",
+  "status": "published",
+  "agency_id": 1,
+  "description": "... Что включено и что оплачивается отдельно: ...",
+  "price_rub": 1500,
+  "duration_hours": 2,
+  "has_meal": false,
+  "place_ids": [7],
+  "dates": ["2026-12-05T05:00:00Z"],
+  "photos": [{"id": 10, "url": "/uploads/excursions/1/seed.png", "alt": "Прогулка вокруг Шарташа"}]
+}
+```
+
+Неизвестный `id` → `404 not_found`.
+
 `POST /admin/excursions` и `PATCH /admin/excursions/{id}`:
 
 ```json
@@ -349,14 +377,25 @@ Cookie: tropa_session=...
 `POST /admin/excursions/{id}/unpublish`:
 - Статус → `draft`; экскурсия исчезает из поиска, данные и отзывы сохраняются (ФТ-27).
 
-`POST /admin/excursions/{id}/photos` — `multipart/form-data`, поле `file`:
+`POST /admin/excursions/{id}/photos` — `multipart/form-data`, поля `file` и `alt`:
 - Допустимо: JPEG, PNG, WebP, до 10 МБ, до 10 фото на экскурсию.
-- Ответ: `{"id": 10, "url": "https://storage.example/excursions/1/1.jpg"}`.
+- Файл сохраняется в локальный каталог `uploads/excursions/<id>/<uuid>.<ext>`
+  и отдаётся как статика по `/uploads/excursions/<id>/<uuid>.<ext>`.
+- Ответ: `{"id": 10, "url": "/uploads/excursions/1/1.png", "alt": "Озеро Шарташ"}`.
 - Ошибка формата или размера → 400.
+
+`DELETE /admin/excursions/{excursion_id}/photos/{photo_id}` — удаляет фото экскурсии:
+- Удаляет запись из БД и файл с диска.
+- Несуществующее фото или фото другой экскурсии → `404 not_found`.
+- Ответ: `204`.
+
+Статические файлы фото раздаются через `StaticFiles` по префиксу `/uploads`.
+В production за этот путь может отвечать Object Storage, но для URL фото
+с точки зрения API и фронта изменений нет.
 
 ## 8. Администратор: агентства и справочник
 
-- Агентство: `name` обязателен, хотя бы один из `phone`, `email`, `website` (ФТ-23, БП-9). Нет контакта → 400 «Укажите хотя бы один контакт».
+- Агентство: `name` обязателен, хотя бы один из `phone`, `email`, `website` (ФТ-23, БП-9). Нет контакта → 400 «Укажите хотя бы один контакт». Неверный формат телефона, email или сайта → 400 с полем `phone`/`email`/`website`.
 - Город: `name`, `country_id`, `timezone` (IANA, например `Asia/Yekaterinburg`). Нет пояса → 400 «Укажите часовой пояс города» (ФТ-24).
 - Место: `name`, `city_id`. Порядок мест в экскурсии задаётся `place_ids` (ФТ-13).
 - Удаления нет: `DELETE` не реализуется (`spec.md` §6).

@@ -18,6 +18,8 @@
 | `docs/spec.md` | спецификация учебного проекта |
 | `docs/nfr-checklist.md` | требования к качеству (нефункциональные) |
 | `AGENTS.md` | правила проекта для ИИ-агента |
+| `backend/` | FastAPI: API, домен, БД, миграции, тесты |
+| `frontend/` | SPA React + TypeScript + Vite (гость и администратор) |
 
 ## Задания
 | № | Задание | Срок |
@@ -33,6 +35,66 @@
 | 8 | [Дорожная карта и 1–2 фичи по пайплайну](lab/lab8/task.md) | 29.11.2026, 23:59 |
 | 9 | [Один эпик: от декомпозиции до готового сценария](lab/lab9/task.md) | 07.12.2026, 23:59 |
 | 10 | [Завершение учебного проекта](lab/lab10/task.md) | 14.12.2026, 23:59 |
+
+## Проект «Тропа»: назначение и запуск
+
+«Тропа» — сервис поиска и сравнения экскурсий. Гость без регистрации ищет экскурсии, сравнивает 2–4 из них и связывается с агентством; администратор ведёт каталог, агентства и справочник. Требования и контракты — `docs/`.
+
+**Что реализовано:** backend — поиск и фильтры, карточка, сравнение, вход и сессии администратора, админ-каталог (агентства, справочник, экскурсии, публикация, фото), журналы событий гостя и действий администратора; frontend — Э-1 поиск/список, Э-2 карточка, Э-3 сравнение, А-1…А-5 (вход, список экскурсий, форма экскурсии, агентство, справочник).
+
+### Запуск
+
+БД (PostgreSQL 16; если 5433 занят — контейнер на 5434):
+```
+set POSTGRES_PASSWORD=<пароль>
+docker compose up -d db
+```
+Backend (каталог `backend/`):
+```
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+set "DATABASE_URL=postgresql+psycopg://tropa:<пароль>@localhost:5434/tropa"
+.venv\Scripts\alembic upgrade head
+.venv\Scripts\python -m scripts.seed
+.venv\Scripts\uvicorn app.main:app --reload
+```
+Frontend (каталог `frontend/`):
+```
+npm install
+npm run dev
+```
+Открыть http://localhost:5173 — Vite проксирует `/api` на http://127.0.0.1:8000. Swagger — http://127.0.0.1:8000/docs.
+
+### Тестовые данные
+`backend/scripts/seed.py` создаёт ≥ 30 опубликованных экскурсий от 5 агентств в 3 странах. Учётную запись администратора создаёт `backend/scripts/create_admin.py` (переменные — по образцу `.env.example`). Демонстрационные данные — `docs/design.md` 2.5.
+
+### Команды проверок
+Backend:
+```
+cd backend
+set "TEST_DATABASE_URL=postgresql+psycopg://tropa:<пароль>@localhost:5434/tropa_test"
+.venv\Scripts\pytest -q
+.venv\Scripts\ruff check .
+.venv\Scripts\mypy app
+```
+Frontend:
+```
+cd frontend
+npm run build
+npm test
+npx playwright install chromium
+npm run e2e
+```
+
+### Маршрут показа
+1. Гость: Э-1 «Россия → Екатеринбург → Озеро Шарташ» → список → карточка (Э-2), нажать контакт → добавить 2 экскурсии к сравнению → Э-3.
+2. Администратор: `/admin/login` → вход → список экскурсий (А-2) → создать экскурсию (А-3), добавить фото, опубликовать → агентство (А-4), справочник (А-5).
+
+### Известные ограничения
+- Фото сохраняются локально в `backend/uploads/`; для production рекомендуется Object Storage / CDN за тем же префиксом `/uploads`.
+- НФТ-1 (HTTPS/TLS, SSL Labs) проверяется на стенде, не локально.
+- e2e Playwright требует запущенных backend с seed-данными и dev-сервера.
+- `GET /admin/excursions/{id}` добавлен в `docs/api.md` как необходимое дополнение к контракту.
 
 ## Как выполнять и сдавать
 Ветка `labN` → коммиты → Pull request в `main`, номер задачи указывать не нужно. Сдано в срок, если PR открыт до срока (время GitHub). Подробно — https://ai-info.ru

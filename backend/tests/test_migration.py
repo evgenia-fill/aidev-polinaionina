@@ -28,6 +28,9 @@ EXPECTED_TABLES = {
     "review",
     "admin_user",
     "admin_session",
+    # Б-6 (T-009): журналы событий гостя и действий администратора.
+    "guest_event",
+    "admin_audit",
 }
 
 
