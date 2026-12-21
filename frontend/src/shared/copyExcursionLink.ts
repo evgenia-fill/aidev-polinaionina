@@ -7,5 +7,8 @@ export async function copyExcursionLink(
   origin: string,
   clipboard: ClipboardWriter | undefined,
 ): Promise<void> {
-  throw new Error("Not implemented: share excursion");
+  if (!clipboard) {
+    throw new Error("Буфер обмена недоступен");
+  }
+  await clipboard.writeText(new URL(`/excursions/${excursionId}`, origin).href);
 }
